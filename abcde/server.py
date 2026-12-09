@@ -47,8 +47,17 @@ async def local_request(request: Request, call_next):
     return await call_next(request)
 
 
+class Exchange(BaseModel):
+    patient: str = Field(min_length=1, max_length=1200)
+    summary: str = Field(max_length=2400)
+    followup: str = Field(max_length=800)
+    phase: Literal["ask", "assessment", "urgent"] = "ask"
+
+
 class Ask(BaseModel):
-    question: str = Field(min_length=2, max_length=1200)
+    question: str = Field(min_length=1, max_length=1200)
+    history: list[Exchange] = Field(default_factory=list, max_length=24)
+    finalize: bool = False
     mode: Literal["consult", "agent", "single", "expanded"] = "consult"
     online: bool = True
     personalize: bool = False
@@ -67,6 +76,7 @@ def library(request: Request):
             }
     return {
         "consultation": True,
+        "interview_version": 2,
         "retrieval": lib.encoder.info,
         "books": [
             {"name": b, "passages": sum(r["book"] == b for r in lib.rows)}
@@ -136,6 +146,8 @@ def start(body: Ask, request: Request):
                     body.online,
                     body.extended,
                     personalize=body.personalize,
+                    history=[t.model_dump() for t in body.history],
+                    finalize=body.finalize,
                 )
             else:
                 result = research(

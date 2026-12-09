@@ -12,6 +12,7 @@ import requests
 from bs4 import BeautifulSoup
 
 from .library import norm
+from .interview import finished, local
 
 # Input aliases, local literature terms, public MedlinePlus topic, TCM interview, next question.
 TOPICS = [
@@ -139,7 +140,6 @@ URGENT = re.compile(
     r"胸痛|胸口.{0,8}(?:疼|痛|压|紧|闷)|喘不过气|呼吸困难|透不过气|无法呼吸|说不出整句|嘴唇发紫|口角歪|半边.{0,5}(?:无力|麻木)|(?:突然|突发).{0,8}(?:说不清|言语不清|无力|剧烈头痛)|雷击样头痛|昏迷|失去意识|呕血|吐血|大量出血|要自杀|想自杀|chest pain|cannot breathe|can't breathe"
 )
 NEG = re.compile(r"(?:没有|没出现|无|否认|并无|未出现|不伴)(?:明显|持续|任何)?$")
-CAUTION = "仅凭文字无法确定病因或证型。症状持续、加重或影响生活时，请面诊；不要根据古籍自行用药、停药或调整剂量。"
 
 
 def affirmed(pattern, text):
@@ -224,6 +224,8 @@ def consult(
     fetch=None,
     personalize=False,
     model=None,
+    history=(),
+    finalize=False,
 ):
     start = time.monotonic()
 
@@ -240,31 +242,48 @@ def consult(
         )
 
     # Evaluate each turn separately before retrieval or any outbound connection.
-    q = norm(text)
+    if not history and "\n补充：" in text:
+        *previous, text = text.split("\n补充：")
+        history = [
+            {"patient": v, "summary": "", "followup": "", "phase": "ask"}
+            for v in previous
+        ]
+    finish = finished(history, text, finalize)
+    q = norm(" ".join([t["patient"] for t in history] + [text]))
+    # Never scan assistant questions as if the patient had endorsed their symptoms.
+
     event("triage", "检查明确提到的危险信号")
-    if affirmed(URGENT, q):
+    prior = norm(history[-1]["followup"]) if history else ""
+    yes = bool(re.fullmatch(r"(?:是|有|有的|是的|对|会)[。！! ]*", norm(text).strip()))
+    positive_reply = (
+        yes
+        and bool(URGENT.search(prior))
+        and not re.search(r"还是|或者|没有|不伴", prior)
+    )
+    abrupt_headache = (
+        "头痛" in prior
+        and "最痛" in prior
+        and bool(re.search(r"瞬间|一瞬|立刻|突然|几秒|一秒", text))
+    )
+    if affirmed(URGENT, q) or positive_reply or abrupt_headache:
         return {
             "status": "consult",
             "urgency": "urgent",
-            "summary": "你提到的表现可能需要急诊处理。若症状正在发生、刚发生或反复出现，请立即联系当地急救（中国大陆拨 120），不要独自驾车，也不要等待在线辨证。",
+            "phase": "urgent",
+            "summary": (
+                "胸痛或明显气促可能涉及心脏、肺部急症。"
+                if re.search(r"胸痛|胸口|气促|喘不过气|呼吸困难", q)
+                else "这些表现首先需要排查急症。"
+            )
+            + "若症状正在发生、刚发生或反复出现，请立即联系当地急救（中国大陆拨 120），不要独自驾车，也不要等待在线辨证。",
             "followup": "",
             "claims": [],
             "web": [],
             "web_status": "已跳过检索，优先求助。",
         }
     matched = [t for t in TOPICS if affirmed(t[0], q)][:2]
-    if not matched and not personalize:
-        return {
-            "status": "consult",
-            "urgency": "uncertain",
-            "summary": "目前的信息或支持的症状范围不足以给出具体辨证方向。请说明最困扰你的感觉、部位、何时开始以及是否加重。如果突然出现严重不适，请直接就医。",
-            "followup": "可以补充一个主要症状及其持续时间。如果已经反复或加重，建议线下面诊。",
-            "claims": [],
-            "web": [],
-            "web_status": "未识别可靠的健康主题，本次未向外发送查询。",
-        }
-    claims, web, steps, questions = [], [], [], []
-    for _, terms, topic, education, question in matched:
+    claims, web = [], []
+    for _, terms, topic, _, _ in matched:
         passages = lib.search(terms, 6, dense_query=q)
         if extended:
             passages += lib.extended_search(terms, 2)
@@ -284,8 +303,6 @@ def consult(
                     {"claim": "古籍症状用语参考", "quote": quote, "evidence": row}
                 )
                 break
-        steps.append(education)
-        questions.append(question)
         if online:
             try:
                 ref = (fetch or web_topic)(topic)
@@ -299,11 +316,13 @@ def consult(
                 + topic
                 + (" / 已读取" if ref else " / 未获得可用页面"),
             )
+    phase, summary, followup = local(matched, history, text, finish)
     result = {
         "status": "consult",
-        "urgency": "undetermined",
-        "summary": "\n\n".join(steps + [CAUTION]),
-        "followup": "\n".join(questions),
+        "urgency": "undetermined" if matched else "uncertain",
+        "phase": phase,
+        "summary": summary,
+        "followup": followup,
         "claims": claims,
         "web": web,
         "web_status": (
@@ -317,38 +336,57 @@ def consult(
         ),
     }
 
-    if "补充：" in text and matched:
-        last = text.rsplit("补充：", 1)[1].strip()
-        if not personalize:
-            context_note = "你已补充了本轮情况。面诊时请把上述变化按时间顺序告诉医生。"
-            if re.search(r"加重|越来越|影响工作|影响生活|持续数周|好几年", last):
-                context_note = "你补充的持续或加重情况值得线下面诊，请向医生说明何时开始以及近期变化。"
-            result["followup"] = context_note
     if personalize:
         from .patient_model import synthesize
 
         event("model", "整理主诉、追问及本次可用资料")
         try:
-            obj = synthesize(text, result, stop, **({"call": model} if model else {}))
+            obj = synthesize(
+                text,
+                result,
+                stop,
+                history=history,
+                finish=finish,
+                **({"call": model} if model else {}),
+            )
         except (ValueError, requests.RequestException, TypeError, IndexError, KeyError):
             result["model_status"] = "模型未返回可用结果，以下仅为本地提示。"
         else:
             if obj["urgency"] == "emergency":
                 result.update(
+                    phase="urgent",
                     urgency="urgent",
-                    summary="建议立即联系当地急救或前往急诊，不要等待在线辨证。",
+                    summary="请立即联系当地急救（中国大陆拨 120），不要独自驾车。\n\n"
+                    + obj["impression"]
+                    + " "
+                    + obj["basis"],
                     followup="",
                     claims=[],
                     web=[],
                 )
             else:
-                prefix = "建议尽快线下面诊。 " if obj["urgency"] == "prompt" else ""
+                phase = obj["phase"]
+                prefix = "建议尽快面诊。" if obj["urgency"] == "prompt" else ""
+                parts = [obj["impression"]]
+                if phase == "assessment":
+                    parts.extend(
+                        [
+                            obj["basis"],
+                            (
+                                prefix
+                                if prefix
+                                and not re.search(
+                                    "面诊|就医|就诊|急诊|门诊", obj["next_step"]
+                                )
+                                else ""
+                            )
+                            + obj["next_step"],
+                        ]
+                    )
                 result.update(
-                    summary=prefix + obj["discussion"] + "\n\n" + CAUTION,
-                    followup=obj["question"],
+                    phase=phase,
+                    urgency=obj["urgency"],
+                    summary="\n\n".join(parts),
+                    followup=obj["question"].strip() if phase == "ask" else "",
                 )
-    if not matched and not result["followup"] and result["urgency"] != "urgent":
-        result["followup"] = (
-            "请补充症状部位、起病时间和变化。暂未检索到可靠的相关主题。"
-        )
     return result

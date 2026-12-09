@@ -10,6 +10,8 @@ Describe a symptom in everyday Chinese, answer follow-up questions, and inspect 
 
 [Patient-query retrieval comparison](evaluation/symptom-benchmark.md) / [Consultation response](assets/consult-answer.png) / [Mobile layout](assets/consult-mobile.png)
 
+Model-assisted interviews include the earlier questions and replies. The assistant can conclude on the first turn and asks at most two clarifying questions. Patients can request an assessment sooner. The closing answer gives a provisional impression, supporting observations and an actionable next step. Red flags take priority over completing an interview.
+
 ## Quick start
 
 Requires **Python 3.12+**, SQLite with FTS5 (included with standard CPython builds), and a DeepSeek account for model-assisted answers. The complete primary corpus is included in the clone. On first launch the service downloads [BAAI/bge-small-zh-v1.5](https://huggingface.co/BAAI/bge-small-zh-v1.5), from its pinned ModelScope mirror, verifies all six files, and encodes all 8,455 core passages. Allow several minutes on CPU. For offline startup, point `ABCDE_BGE_MODEL_DIR` to an existing model directory containing the tokenizer, config and safetensors. Keep the model and the index cache under `ABCDE_HOME` available for later launches; the model directory can also be elsewhere.

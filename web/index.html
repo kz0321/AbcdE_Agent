@@ -178,7 +178,17 @@
                     <svg aria-hidden="true" class="ic">
                       <use href="/icons.svg#net" /></svg
                     ><span>联网资料</span></button
+                  ><button
+                    type="button"
+                    id="ai-mode"
+                    class="mode"
+                    aria-label="设置模型问诊"
+                    aria-haspopup="dialog"
+                  >
+                    模型问诊</button
                   ><small id="counter">0 / 1,200</small
+                  ><button type="button" id="finish" hidden>
+                    现在给我初步判断</button
                   ><button id="stop" type="button" hidden>停止</button
                   ><button id="send" class="primary">
                     发送
@@ -272,7 +282,9 @@
         <label
           ><input type="checkbox" id="personal" disabled /> 使用 DeepSeek
           辅助分析</label
-        ><small id="privacy">启用后会发送当前会话的主诉和引用资料。</small>
+        ><small id="privacy"
+          >启用后会向 DeepSeek 发送当前会话的双方问答和本轮引用资料。</small
+        >
       </div>
       <div class="setting" id="extLabel" hidden>
         <label><input type="checkbox" id="extended" /> 加入扩展文献</label

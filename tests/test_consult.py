@@ -54,7 +54,9 @@ class ConsultationTests(unittest.TestCase):
 
     def test_additional_information(self):
         r = self.ask("这几天睡不着\n补充：越来越严重", online=False)
-        self.assertIn("面诊", r["followup"])
+        self.assertEqual(r["phase"], "assessment")
+        self.assertEqual(r["followup"], "")
+        self.assertIn("面诊", r["summary"])
 
     def test_bad_model_reference_falls_back(self):
         r = self.ask(
@@ -77,6 +79,91 @@ class ConsultationTests(unittest.TestCase):
             model=lambda *a: self.fail("sent symptoms without opt-in"),
         )
         self.assertTrue(r["followup"])
+
+    def test_dialogue_roles_and_bound(self):
+        hist = [
+            {
+                "patient": "总是睡不着",
+                "summary": "初步考虑睡眠困难。",
+                "followup": "入睡慢，还是半夜醒？",
+                "phase": "ask",
+            },
+            {
+                "patient": "后者",
+                "summary": "偏向睡眠维持困难。",
+                "followup": "醒来能再睡吗？",
+                "phase": "ask",
+            },
+        ]
+
+        def model(messages, *_):
+            self.assertEqual(
+                [m["role"] for m in messages],
+                ["system", "user", "assistant", "user", "assistant", "user"],
+            )
+            self.assertIn("半夜醒", messages[2]["content"])
+            return dict(
+                urgency="uncertain",
+                phase="ask",
+                impression="偏向睡眠维持困难。",
+                basis="夜间醒后难以再睡。",
+                next_step="记录夜醒和日间影响。",
+                question="白天精神好吗？",
+            )
+
+        r = self.ask("不能", online=False, personalize=True, history=hist, model=model)
+        self.assertEqual(r["phase"], "assessment")
+        self.assertEqual(r["followup"], "")
+        self.assertIn("记录夜醒", r["summary"])
+
+    def test_early_exit_and_poor_evidence(self):
+        for text in ("我总觉得不舒服", "我最近睡不好"):
+            r = self.ask(text, online=False, finalize=True)
+            self.assertEqual(r["phase"], "assessment")
+            self.assertFalse(r["followup"])
+            self.assertTrue(r["summary"])
+        r = self.ask("饭后反酸，躺下更明显", online=False)
+        self.assertEqual(r["phase"], "assessment")
+
+    def test_assistant_question_does_not_report_red_flags(self):
+        hist = [
+            dict(
+                patient="最近睡不好",
+                summary="睡眠困难。",
+                followup="现在有胸痛吗？",
+                phase="ask",
+            )
+        ]
+        self.assertNotEqual(
+            self.ask("没有", history=hist, online=False)["urgency"], "urgent"
+        )
+        self.assertEqual(
+            self.ask("有", history=hist, online=False)["urgency"], "urgent"
+        )
+
+    def test_same_question_is_not_repeated(self):
+        hist = [
+            dict(
+                patient="睡不着",
+                summary="睡眠不佳。",
+                followup="白天困吗？",
+                phase="ask",
+            )
+        ]
+
+        def repeat(*args):
+            return dict(
+                urgency="uncertain",
+                phase="ask",
+                impression="可能有睡眠困难。",
+                basis="你说晚上睡不着。",
+                next_step="记录作息。",
+                question="白天困吗？",
+            )
+
+        r = self.ask("困", history=hist, online=False, personalize=True, model=repeat)
+        self.assertEqual(r["phase"], "assessment")
+        self.assertFalse(r["followup"])
 
     def test_cancellation(self):
         self.stop.set()

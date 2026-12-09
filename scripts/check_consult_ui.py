@@ -132,9 +132,22 @@ def main():
         page.locator("#stop").click()
         expect(page.locator("#state")).to_contain_text("已停止")
         expect(q).to_have_value("睡不着")
+        page.unroute_all(behavior="wait")
         page.reload()
         expect(page.locator(".session")).to_have_count(1)
         assert not page.locator(".turn").count()
+        # A patient can finish now without typing a made-up symptom.
+        meta = page.request.get(args.url + "/api/library").json()
+        if meta.get("interview_version") == 2:
+            page.locator("#webmode").click()
+            q.fill("晚上睡不好。")
+            page.locator("#send").click()
+            expect(page.locator("#finish")).to_be_visible(timeout=30000)
+            page.locator("#finish").click()
+            expect(page.locator(".turn h2").last).to_have_text(
+                "初步判断与下一步", timeout=30000
+            )
+            expect(page.locator(".turn").last.locator(".follow")).to_have_count(0)
         assert not errors, errors
         print(
             "PASS: real hybrid and offline consultations, urgent follow-up, session isolation, search, settings, local import/export, old route removal, desktop/mobile, simulated cancel/error recovery."

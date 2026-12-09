@@ -161,9 +161,10 @@ $("close").onclick = () => $("prefs").close();
 $("find").oninput = list;
 function count() {
   session.draft = $("q").value;
-  const n =
-    session.turns.reduce((sum, t) => sum + t.text.length + 4, 0) +
-    session.draft.length;
+  const n = interviewV2
+    ? session.draft.length
+    : session.turns.reduce((sum, t) => sum + t.text.length + 4, 0) +
+      session.draft.length;
   $("counter").textContent = n.toLocaleString() + " / 1,200";
 }
 function lock(v) {
@@ -182,6 +183,8 @@ function lock(v) {
   list();
 }
 function settings() {
+  $("ai-mode").textContent = session.personal ? "模型问诊已开启" : "模型问诊";
+  $("ai-mode").setAttribute("aria-pressed", String(session.personal));
   $("scope").value = session.online ? "hybrid" : "local";
   $("mode-label").textContent = session.personal ? "DeepSeek 辅助" : "基础问诊";
   for (const k of ["online", "extended", "personal"]) $(k).checked = session[k];
@@ -202,6 +205,10 @@ $("webmode").onclick = () => {
 $("scope").onchange = () => {
   session.online = $("scope").value === "hybrid";
   settings();
+};
+$("ai-mode").onclick = () => {
+  $("prefs").showModal();
+  if (!$("personal").disabled) $("personal").focus();
 };
 $("answer-mode").onclick = () => $("prefs").showModal();
 function insert(text) {
@@ -323,7 +330,17 @@ function fillTurn(sec, t) {
   const r = t.result,
     u = r.urgency === "urgent";
   if (u) sec.classList.add("urgent");
-  sec.append(el("h2", u ? "请优先联系急救" : "问诊助手"), el("p", r.summary));
+  sec.append(
+    el(
+      "h2",
+      u
+        ? "请优先联系急救"
+        : r.phase === "assessment"
+          ? "初步判断与下一步"
+          : "问诊助手",
+    ),
+    el("p", r.summary),
+  );
   if (r.followup) {
     const f = el("div", "", "follow");
     f.append(el("h3", "请再补充"), el("p", r.followup));
@@ -372,8 +389,18 @@ function fillTurn(sec, t) {
   );
   sec.append(bar);
 }
+let interviewV2 = false,
+  requestAssessment = false;
+$("finish").onclick = () => {
+  requestAssessment = true;
+  $("form").requestSubmit();
+  requestAssessment = false;
+};
 function layout() {
   const has = !!session.turns.length;
+  const last = session.turns.at(-1)?.result;
+  $("finish").hidden = busy || !interviewV2 || !last?.followup;
+  $("q").required = !(!busy && interviewV2 && last?.followup);
   $("intro").hidden = $("examples").hidden = has || busy;
   $("qlabel").textContent = has ? "补充本次主诉" : "描述你的症状";
   $("latest").hidden =
@@ -470,14 +497,22 @@ $("form").onsubmit = async (e) => {
   e.preventDefault();
   if (!ready || busy) return;
   const s = session,
-    text = $("q").value.trim();
-  if (text.length < 2) {
-    say("请至少填写两个字。");
+    text =
+      $("q").value.trim() ||
+      (requestAssessment ? "请根据已有信息给出初步判断。" : "");
+  if (!text || (!interviewV2 && text.length < 2)) {
+    say("请填写你的症状或回答。");
     return;
   }
-  const question = [...s.turns.map((t) => t.text), text].join("\n补充：");
+  const question = interviewV2
+    ? text
+    : [...s.turns.map((t) => t.text), text].join("\n补充：");
   if (question.length > 1200) {
     say("本次主诉与补充合计超过 1,200 字，请精简或新建问诊。");
+    return;
+  }
+  if (interviewV2 && s.turns.length >= 24) {
+    say("这场问诊已达到会话长度上限，可导出记录或新建问诊。");
     return;
   }
   const sec = makeTurn(text, s.turns.length);
@@ -500,6 +535,17 @@ $("form").onsubmit = async (e) => {
       await api("/api/runs", {
         question,
         mode: "consult",
+        ...(interviewV2
+          ? {
+              finalize: requestAssessment,
+              history: s.turns.map((t) => ({
+                patient: t.text,
+                summary: t.result.summary,
+                followup: t.result.followup || "",
+                phase: t.result.phase || "ask",
+              })),
+            }
+          : {}),
         online: s.online,
         extended: s.extended,
         personalize: s.personal,
@@ -545,6 +591,7 @@ async function connect() {
   try {
     const s = await api("/api/library");
     if (!s.consultation) throw Error("当前服务未开启问诊。");
+    interviewV2 = s.interview_version === 2;
     modelReady = s.configured;
     ready = true;
     $("connection").classList.add("ok");

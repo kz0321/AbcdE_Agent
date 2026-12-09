@@ -927,3 +927,12 @@ dialog::backdrop,
   flex-shrink: 1;
   min-height: 54px;
 }
+
+.actions {
+  flex-wrap: wrap;
+}
+#finish {
+  font-size: 13px;
+  color: var(--accent);
+  border-color: var(--line);
+}
