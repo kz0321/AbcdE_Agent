@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  />
+  <title>AbcdE 医典研究室</title
+  ><link rel="stylesheet" href="/style.css" />
+  <body>
+    <header>
+      <div class="brand">
+        <i aria-hidden="true">冊</i> AbcdE <span>医典研究室</span>
+      </div>
+      <span id="libraryStatus" role="status">载入馆藏…</span>
+    </header>
+    <main>
+      <aside>
+        <h2>馆藏目录</h2>
+        <nav id="books"></nav>
+        <div class="sources">
+          <h2>检索范围</h2>
+          <p>中文维基文库</p>
+          <label id="extend" hidden
+            ><input type="checkbox" id="extended" /> 加入扩展文献</label
+          ><small id="extInfo"></small>
+        </div>
+      </aside>
+      <section class="desk">
+        <div id="workspace">
+          <h1>查考医籍原文</h1>
+          <p class="intro">从书名、术语或一段原文开始。</p>
+          <div id="suggestions">
+            <button data-q="《难经》第一难如何解释独取寸口？请引用原文。">
+              《难经》如何解释独取寸口？
+            </button>
+            <button
+              data-q="How does the Shennong Bencao Jing describe ginseng? Quote the original Chinese."
+            >
+              查找 ginseng 的古籍出处
+            </button>
+          </div>
+        </div>
+        <section id="run" hidden aria-label="研究记录">
+          <h2 id="asked"></h2>
+          <p class="status" role="status" id="state"></p>
+          <details id="trace">
+            <summary>工具记录</summary>
+            <ol id="events"></ol>
+          </details>
+          <div id="answer"></div>
+        </section>
+        <form id="form">
+          <label for="question">研究问题</label
+          ><textarea
+            id="question"
+            maxlength="1200"
+            rows="3"
+            placeholder="输入书名、术语或需要查证的问题…"
+            required
+          ></textarea>
+          <div class="controls">
+            <select id="mode" aria-label="检索方式">
+              <option value="agent">多步查证</option>
+              <option value="single">单轮检索</option>
+              <option value="expanded">单轮术语扩展</option></select
+            ><button type="button" id="stop" hidden>中止</button
+            ><button class="primary" id="ask">查证 ↗</button>
+          </div>
+        </form>
+        <small>用于文献研究。个人诊疗问题请咨询执业医生。</small>
+      </section>
+      <section class="reader">
+        <div class="readhead">
+          <h2>原文阅读</h2>
+          <span id="readerCount"></span>
+        </div>
+        <div id="reading">
+          <p class="empty">选择左侧医籍，或从回答中打开引文。</p>
+        </div>
+        <div id="paging"></div>
+      </section>
+    </main>
+    <script src="/app.js" defer></script>
+  </body>
+</html>

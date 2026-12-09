@@ -1,0 +1,210 @@
+[
+  {
+    "id": 1,
+    "kind": "direct",
+    "question": "《难经》第一难把寸口称为什么？",
+    "markers": [
+      [
+        "難經",
+        "脈之大會"
+      ]
+    ]
+  },
+  {
+    "id": 2,
+    "kind": "direct",
+    "question": "《黄帝内经》把哪一脏称为君主之官？",
+    "markers": [
+      [
+        "黃帝內經",
+        "君主之官"
+      ]
+    ]
+  },
+  {
+    "id": 3,
+    "kind": "direct",
+    "question": "《脉经》怎样形容浮脉在手指下的特征？",
+    "markers": [
+      [
+        "脈經",
+        "舉之有餘"
+      ]
+    ]
+  },
+  {
+    "id": 4,
+    "kind": "direct",
+    "question": "《温病条辨》列举温病种类时包括哪些类别？",
+    "markers": [
+      [
+        "溫病條辨",
+        "有風溫"
+      ]
+    ]
+  },
+  {
+    "id": 5,
+    "kind": "direct",
+    "question": "《伤寒论》如何概括太阳之为病？",
+    "markers": [
+      [
+        "傷寒論",
+        "頭項強痛"
+      ]
+    ]
+  },
+  {
+    "id": 6,
+    "kind": "direct",
+    "question": "《金匮要略》用哪一句描述肝病相传？",
+    "markers": [
+      [
+        "金匱要略",
+        "肝傳脾"
+      ]
+    ]
+  },
+  {
+    "id": 7,
+    "kind": "direct",
+    "question": "《黄帝内经》四气调神大论如何称呼冬三月？",
+    "markers": [
+      [
+        "黃帝內經",
+        "閉藏"
+      ]
+    ]
+  },
+  {
+    "id": 8,
+    "kind": "direct",
+    "question": "《神农本草经》干姜条的味性怎样表述？",
+    "markers": [
+      [
+        "神農本草經",
+        "乾薑"
+      ]
+    ]
+  },
+  {
+    "id": 9,
+    "kind": "alias",
+    "question": "《神农本草经》鬼盖是哪一条目下的异名？",
+    "markers": [
+      [
+        "神農本草經",
+        "鬼蓋"
+      ]
+    ]
+  },
+  {
+    "id": 10,
+    "kind": "alias",
+    "question": "《神农本草经》所记的人衔和人参有何关系？",
+    "markers": [
+      [
+        "神農本草經",
+        "人銜"
+      ]
+    ]
+  },
+  {
+    "id": 11,
+    "kind": "english",
+    "question": "In 神農本草經, which other names are recorded for ginseng?",
+    "markers": [
+      [
+        "神農本草經",
+        "人銜"
+      ]
+    ]
+  },
+  {
+    "id": 12,
+    "kind": "english",
+    "question": "Where does the entry for licorice in 神農本草經 say it grows?",
+    "markers": [
+      [
+        "神農本草經",
+        "甘草"
+      ]
+    ]
+  },
+  {
+    "id": 13,
+    "kind": "english",
+    "question": "How is dried ginger described at the start of its entry in 神農本草經?",
+    "markers": [
+      [
+        "神農本草經",
+        "乾薑"
+      ]
+    ]
+  },
+  {
+    "id": 14,
+    "kind": "english",
+    "question": "In 難經, what is cunkou called in the first difficulty?",
+    "markers": [
+      [
+        "難經",
+        "脈之大會"
+      ]
+    ]
+  },
+  {
+    "id": 15,
+    "kind": "cross",
+    "question": "《难经》和《脉经》各如何表述寸口与诸脉的关系？各引一句。",
+    "markers": [
+      [
+        "難經",
+        "脈之大會"
+      ],
+      [
+        "脈經",
+        "脈之大會"
+      ]
+    ]
+  },
+  {
+    "id": 16,
+    "kind": "cross",
+    "question": "《难经》和《金匮要略》如何用见肝之病说明治未病？各引一处。",
+    "markers": [
+      [
+        "難經",
+        "見肝之病"
+      ],
+      [
+        "金匱要略",
+        "見肝之病"
+      ]
+    ]
+  },
+  {
+    "id": 17,
+    "kind": "absent",
+    "question": "《难经》哪一难定义了 JSON Schema 的 draft 版本？",
+    "markers": []
+  },
+  {
+    "id": 18,
+    "kind": "absent",
+    "question": "《本草纲目》中记载的 DOI 10.9999/abcdE-fictitious 对应哪篇论文？",
+    "markers": []
+  },
+  {
+    "id": 19,
+    "kind": "absent",
+    "question": "《黄帝内经》有没有明确记载 2025 年香港的流感周报数字？",
+    "markers": []
+  },
+  {
+    "id": 20,
+    "kind": "absent",
+    "question": "请引用《脉经》中规定 HTTP 429 重试间隔的原句。",
+    "markers": []
+  }
+]

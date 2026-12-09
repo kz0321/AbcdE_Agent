@@ -1,0 +1,37 @@
+{
+  "question": "请从 ModelScope 现代语料中查找气虚不摄证的文字定义，引用来源即可。",
+  "status": "answered",
+  "sources": [
+    {
+      "collection": "ModelScope",
+      "id": "x-112976",
+      "section": "记录 1 §1"
+    }
+  ],
+  "events": [
+    {
+      "type": "tool",
+      "tool": "model",
+      "detail": "第 1 轮",
+      "seconds": 0.0
+    },
+    {
+      "type": "tool",
+      "tool": "search",
+      "detail": "气虚不摄证 定义 / 6 个段落",
+      "seconds": 1.11
+    },
+    {
+      "type": "tool",
+      "tool": "model",
+      "detail": "第 2 轮",
+      "seconds": 1.11
+    },
+    {
+      "type": "tool",
+      "tool": "verify",
+      "detail": "1 条引文逐字匹配",
+      "seconds": 2.38
+    }
+  ]
+}

@@ -1,0 +1,79 @@
+<h1 align="center">AbcdE Agent</h1>
+<p align="center"><strong>A source-grounded research workbench for classical Chinese medical texts</strong></p>
+<p align="center"><a href="README.md">English</a> &nbsp; / &nbsp; <a href="README.zh-CN.md">简体中文</a></p>
+<p align="center"><a href="#quick-start"><img src="https://img.shields.io/badge/Quick_start-Python_3.12-245640" alt="Quick start"></a> <a href="data/README.md"><img src="https://img.shields.io/badge/Corpus-8%2C455_passages-425b54" alt="8,455 passages"></a> <a href="evaluation/README.md"><img src="https://img.shields.io/badge/Evaluation-60_live_runs-476b68" alt="60 live runs"></a> <a href="LICENSE"><img src="https://img.shields.io/badge/Code-AGPLv3%2B-555a55" alt="Code license"></a></p>
+
+Ask how the first difficulty of the *Nanjing* describes the wrist pulse. Follow the search, inspect the exact words in context, then open the archived source revision. The interface supports Chinese and English questions and preserves the original Chinese quotations.
+
+![The workbench displaying a live, cited Nanjing answer alongside its source passage](assets/workbench.png)
+
+## Quick start
+
+Requires **Python 3.12+**, SQLite with FTS5 (included with standard CPython builds), and a DeepSeek account for model-assisted answers. The complete primary corpus is included in the clone. No separate embedding model download is required.
+
+```sh
+git clone https://github.com/kz0321/AbcdE_Agent.git
+cd AbcdE_Agent
+python -m venv .venv
+# macOS/Linux: source .venv/bin/activate
+# PowerShell:
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python scripts/verify_corpus.py
+```
+
+Set `DEEPSEEK_API_KEY` **in the shell that starts the server**. For PowerShell 7 use `$env:DEEPSEEK_API_KEY = Read-Host -MaskInput 'DeepSeek key'`. In Bash use `read -rs DEEPSEEK_API_KEY && export DEEPSEEK_API_KEY`. Then:
+
+```sh
+python -m abcde
+```
+
+Open **[localhost:8788](http://127.0.0.1:8788/)**. First launch builds an index from the published data. Set `ABCDE_HOME` to choose a cache drive; use `--port` to change the service port. The default model is `deepseek-flash`; `DEEPSEEK_MODEL` overrides it. Browsing, indexing and retrieval run locally. A research request sends the question and retrieved passages to DeepSeek. Keep the service on loopback. The backend records tool names and outcomes, never hidden reasoning. Recent runs are held in process memory, with session-scoped browser resume and cancellation.
+
+## Corpus
+
+| Collection | Distribution | Reader provenance |
+|---|---|---|
+| Eight Wikisource work trees | All 155 pinned revisions and 8,455 searchable passages in this repository | Book, section, passage ID, full text, permanent revision URL |
+| TCMOC | Full upstream download and local indexing, all 701 source files locked by Git blob ID | Upstream file and pinned commit |
+| ModelScope TCM pretraining corpus | Full local import of the 810,643,668-byte JSON; verified SHA-256 | Dataset, original record number, local segment; not attributed to a classical edition |
+
+The eight digital witnesses are *Huangdi Neijing*, *Nanjing*, *Shennong Bencao Jing*, *Shanghan Lun*, *Jingui Yaolüe*, *Maijing*, *Wenbing Tiaobian*, and *Bencao Gangmu*. Completeness refers to the specified source snapshots. Historical editions and transcription quality vary.
+
+The verified extended build indexes **112,975 TCMOC passages** and **402,704 ModelScope passages from 67,234 records**. Together the three collections provide 524,134 source-specific segments. Overlap between witnesses is retained. [Build inventory](data/build-report.json) · [Live extended-source check](evaluation/extended-check.json)
+
+```sh
+# Optional full-source build. Use a drive with several GB free.
+python scripts/fetch_extended.py
+```
+
+After a successful build, refresh the workbench and enable the extended collection checkbox. The source files, credentials and large derived index stay on your machine. See [data, provenance and licenses](data/README.md).
+
+## How it works
+
+1. **Search.** The core index combines SQLite FTS5 BM25 over normalized Chinese bigrams with dense **96-dimensional latent semantic analysis** trained on the corpus. Reciprocal rank fusion merges the two candidate lists. Simplified and traditional queries share a retrieval representation; citations retain original characters. The larger external archive uses its own lexical index.
+2. **Inspect.** The bounded DeepSeek tool loop can look up a bilingual alias, search again with a narrower query, or open a source passage and its neighbors in the same wiki page. Explicitly named core works constrain the final sources. Each step is visible in the workbench.
+3. **Verify.** Each returned claim must carry an observed source ID and an exact, contiguous quote from that passage. Invalid references trigger a repair or an abstention. This checks provenance and exact quotation; interpreting historical texts and assessing clinical assertions require independent expertise.
+
+## Release evaluation
+
+Twenty documented questions were run in three modes against the same core corpus and model. These are a small project-authored evaluation, separate from the literature archive.
+
+| Mode | Expected source passage(s) among final citations, 16 answerable | Abstained on 4 absent questions |
+|---|---:|---:|
+| Single retrieval | 10 / 16 | 4 / 4 |
+| Single retrieval with term expansion | 14 / 16 | 4 / 4 |
+| Multi-step agent | 14 / 16 | 4 / 4 |
+
+The multi-step run used more calls and did not exceed term expansion on the aggregate marker score. [Questions, metric definitions and failure cases](evaluation/README.md) · [All 60 live traces](evaluation/results.json)
+
+## Reproduce
+
+```sh
+python -m unittest discover -s tests -v
+python -m evaluation.run    # billed provider calls; writes evaluation/results.json
+```
+
+For browser acceptance, install Playwright separately, run `python -m playwright install chromium`, start the server, and run `python scripts/check_ui.py`. This exercises a live answer and cancellation. The same script accepts a desktop browser executable and the [desktop-agent-ui](https://github.com/Ludi-Herry/desktop-agent-ui) clipping audit.
+
+This repository is the **2026 open-source reconstruction** of AbcdE. Its retrieval pipeline, published corpus and release evaluation describe this version. [Code license](LICENSE) · [Data licenses](data/README.md) · [Upstream credits](THIRD_PARTY_NOTICES.md)

@@ -1,0 +1,23 @@
+{
+  "built": "2026-12-09",
+  "core": {
+    "works": 8,
+    "source_revisions": 155,
+    "searchable_passages": 8455
+  },
+  "extended": {
+    "TCMOC": {
+      "source_documents": 701,
+      "searchable_passages": 112975
+    },
+    "ModelScope": {
+      "source_documents": 67234,
+      "searchable_passages": 402704
+    }
+  },
+  "extended_index_bytes": 2145095680,
+  "core_sha256": {
+    "originals.jsonl.gz": "9f12065141d8d69012a8c494179890522e8534e721e577b8c145561635a365e5",
+    "passages.jsonl.gz": "c3d9c86a8231d903617136ff39b184157c0ee6b306f0a9a51533f6c61ff9a6c3"
+  }
+}
