@@ -1,11 +1,13 @@
 <h1 align="center">AbcdE Agent</h1>
-<p align="center"><strong>A source-grounded research workbench for classical Chinese medical texts</strong></p>
+<p align="center"><strong>A Chinese-language symptom consultation assistant with classical and modern health sources</strong></p>
 <p align="center"><a href="README.md">English</a> &nbsp; / &nbsp; <a href="README.zh-CN.md">简体中文</a></p>
 <p align="center"><a href="#quick-start"><img src="https://img.shields.io/badge/Quick_start-Python_3.12-245640" alt="Quick start"></a> <a href="data/README.md"><img src="https://img.shields.io/badge/Corpus-8%2C455_passages-425b54" alt="8,455 passages"></a> <a href="evaluation/README.md"><img src="https://img.shields.io/badge/Evaluation-60_live_runs-476b68" alt="60 live runs"></a> <a href="LICENSE"><img src="https://img.shields.io/badge/Code-AGPLv3%2B-555a55" alt="Code license"></a></p>
 
-Ask how the first difficulty of the *Nanjing* describes the wrist pulse. Follow the search, inspect the exact words in context, then open the archived source revision. The interface supports Chinese and English questions and preserves the original Chinese quotations.
+Describe a symptom in everyday Chinese, answer follow-up questions, and inspect the sources. The default consultation checks a limited set of warning signs, searches the local collection, and optionally retrieves MedlinePlus information by topic. It offers educational guidance and care navigation. It has no clinical validation and cannot establish a diagnosis or prescribe treatment. Free-text case details stay local unless the user explicitly enables DeepSeek assistance. The separate literature workspace retains the original research workflow.
 
-![The workbench displaying a live, cited Nanjing answer alongside its source passage](assets/workbench.png)
+![Patient consultation workspace](assets/consult.png)
+
+[Patient-query retrieval comparison](evaluation/symptom-benchmark.md) / [Consultation response](assets/consult-answer.png)
 
 ## Quick start
 
@@ -22,7 +24,7 @@ python -m pip install -r requirements.txt
 python scripts/verify_corpus.py
 ```
 
-Set `DEEPSEEK_API_KEY` **in the shell that starts the server**. For PowerShell 7 use `$env:DEEPSEEK_API_KEY = Read-Host -MaskInput 'DeepSeek key'`. In Bash use `read -rs DEEPSEEK_API_KEY && export DEEPSEEK_API_KEY`. Then:
+For optional model synthesis and the literature workspace, set `DEEPSEEK_API_KEY` **in the shell that starts the server**. For PowerShell 7 use `$env:DEEPSEEK_API_KEY = Read-Host -MaskInput 'DeepSeek key'`. In Bash use `read -rs DEEPSEEK_API_KEY && export DEEPSEEK_API_KEY`. Then:
 
 ```sh
 python -m abcde

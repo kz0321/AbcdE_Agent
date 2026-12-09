@@ -1,85 +1,138 @@
 <!doctype html>
 <html lang="zh-CN">
-  <meta charset="utf-8" /><meta
-    name="viewport"
-    content="width=device-width, initial-scale=1"
-  />
-  <title>AbcdE 医典研究室</title
-  ><link rel="stylesheet" href="/style.css" />
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>AbcdE 中医问诊助手</title>
+    <link rel="stylesheet" href="/consult.css" />
+  </head>
   <body>
     <header>
-      <div class="brand">
-        <i aria-hidden="true">冊</i> AbcdE <span>医典研究室</span>
+      <div class="bar">
+        <a class="brand" href="/" aria-label="中医问诊首页"
+          ><svg
+            width="34"
+            height="34"
+            viewBox="0 0 40 40"
+            fill="none"
+            aria-hidden="true"
+          >
+            <rect width="40" height="40" rx="10" fill="currentColor" />
+            <g
+              stroke="#fff"
+              stroke-width="1.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path
+                d="M10 28c9-2 15-10 19-18M18 23c-5-1-6-5-5-10 5 2 7 6 5 10ZM23 18c1-5 4-8 8-9-1 5-4 8-8 9ZM19 23c5-4 9-4 12-3-3 4-7 5-12 3Z"
+              />
+            </g></svg
+          ><b>AbcdE</b><span>中医问诊助手</span></a
+        >
+        <nav aria-label="工作区">
+          <a aria-current="page" href="/">症状咨询</a
+          ><a href="/library.html">古籍查证 ↗</a>
+        </nav>
       </div>
-      <span id="libraryStatus" role="status">载入馆藏…</span>
     </header>
     <main>
-      <aside>
-        <h2>馆藏目录</h2>
-        <nav id="books"></nav>
-        <div class="sources">
-          <h2>检索范围</h2>
-          <p>中文维基文库</p>
-          <label id="extend" hidden
-            ><input type="checkbox" id="extended" /> 加入扩展文献</label
-          ><small id="extInfo"></small>
+      <section class="workspace">
+        <div id="intro">
+          <h1>哪里不舒服？</h1>
+          <p class="lead">用自己的话描述症状。可以从最困扰你的一件事说起。</p>
         </div>
-      </aside>
-      <section class="desk">
-        <div id="workspace">
-          <h1>查考医籍原文</h1>
-          <p class="intro">从书名、术语或一段原文开始。</p>
-          <div id="suggestions">
-            <button data-q="《难经》第一难如何解释独取寸口？请引用原文。">
-              《难经》如何解释独取寸口？
-            </button>
-            <button
-              data-q="How does the Shennong Bencao Jing describe ginseng? Quote the original Chinese."
-            >
-              查找 ginseng 的古籍出处
-            </button>
-          </div>
-        </div>
-        <section id="run" hidden aria-label="研究记录">
-          <h2 id="asked"></h2>
-          <p class="status" role="status" id="state"></p>
-          <details id="trace">
-            <summary>工具记录</summary>
-            <ol id="events"></ol>
-          </details>
-          <div id="answer"></div>
-        </section>
+        <div id="history" role="log" aria-label="本次问诊记录"></div>
         <form id="form">
-          <label for="question">研究问题</label
+          <label for="q" id="qlabel">你的症状</label
           ><textarea
-            id="question"
+            id="q"
             maxlength="1200"
             rows="3"
-            placeholder="输入书名、术语或需要查证的问题…"
             required
+            placeholder="例如：这两周晚上躺下很久才能睡着，早上起来还是觉得累。"
           ></textarea>
-          <div class="controls">
-            <select id="mode" aria-label="检索方式">
-              <option value="agent">多步查证</option>
-              <option value="single">单轮检索</option>
-              <option value="expanded">单轮术语扩展</option></select
-            ><button type="button" id="stop" hidden>中止</button
-            ><button class="primary" id="ask">查证 ↗</button>
+          <div class="actions">
+            <span id="counter">0 / 1,200 字</span
+            ><button id="stop" type="button" hidden>停止</button
+            ><button class="primary" id="send" type="submit">
+              开始咨询 <span aria-hidden="true">↗</span>
+            </button>
           </div>
         </form>
-        <small>用于文献研究。个人诊疗问题请咨询执业医生。</small>
-      </section>
-      <section class="reader">
-        <div class="readhead">
-          <h2>原文阅读</h2>
-          <span id="readerCount"></span>
+        <div class="examples" id="examples">
+          <span>试试这些描述</span>
+          <div>
+            <button
+              type="button"
+              data-example="最近总是躺下很久才睡着，白天很困。"
+            >
+              晚上睡不着</button
+            ><button
+              type="button"
+              data-example="这几天晚饭后嘴里总冒酸水，躺下更明显。"
+            >
+              饭后反酸</button
+            ><button
+              type="button"
+              data-example="我已经连续几天排便困难，大便又干又硬。"
+            >
+              排便困难
+            </button>
+          </div>
         </div>
-        <div id="reading">
-          <p class="empty">选择左侧医籍，或从回答中打开引文。</p>
-        </div>
-        <div id="paging"></div>
+        <p id="state" role="status" aria-live="polite"></p>
+        <details id="trace" hidden>
+          <summary>查看本轮检索记录</summary>
+          <ol id="events"></ol>
+        </details>
+        <button id="reset" type="button" hidden>结束并清除本次问诊</button>
       </section>
+      <aside>
+        <section class="guide">
+          <h2>问诊前记一记</h2>
+          <ol>
+            <li>
+              <div>
+                <b>从什么时候开始</b>
+                <p>持续多久，最近是否加重。</p>
+              </div>
+            </li>
+            <li>
+              <div>
+                <b>哪里不适，什么感觉</b>
+                <p>尽量描述部位、频率和诱因。</p>
+              </div>
+            </li>
+            <li>
+              <div>
+                <b>还有哪些变化</b>
+                <p>如睡眠、食欲、排便或用药变化。</p>
+              </div>
+            </li>
+          </ol>
+        </section>
+        <section class="settings">
+          <h2>资料与隐私</h2>
+          <label
+            ><input type="checkbox" id="online" checked /> 联网查健康资料</label
+          ><small>仅向 MedlinePlus 查询标准症状词。</small
+          ><label
+            ><input type="checkbox" id="personal" disabled /> 使用 DeepSeek
+            辅助分析</label
+          ><small id="privacy">启用后会发送本次主诉与引用资料。</small
+          ><label id="extLabel" hidden
+            ><input type="checkbox" id="extended" /> 包含扩展中医文献</label
+          >
+        </section>
+      </aside>
     </main>
-    <script src="/app.js" defer></script>
+    <footer>
+      <strong>就医提醒</strong
+      ><span
+        >突然胸痛、严重呼吸困难或一侧肢体无力，请立即联系当地急救。在线咨询不能替代面诊。</span
+      >
+    </footer>
+    <script defer src="/consult.js"></script>
   </body>
 </html>

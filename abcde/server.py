@@ -5,15 +5,16 @@ import sqlite3
 import threading
 import time
 from contextlib import asynccontextmanager
+from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
-from typing import Literal
 
 from .agent import research
-from .library import Library, ROOT
+from .consult import consult
+from .library import ROOT, Library
 
 jobs = {}
 lock = threading.RLock()
@@ -48,7 +49,9 @@ async def local_request(request: Request, call_next):
 
 class Ask(BaseModel):
     question: str = Field(min_length=2, max_length=1200)
-    mode: Literal["agent", "single", "expanded"] = "agent"
+    mode: Literal["consult", "agent", "single", "expanded"] = "consult"
+    online: bool = True
+    personalize: bool = False
     extended: bool = False
 
 
@@ -63,6 +66,7 @@ def library(request: Request):
                 for n, d, p in db.execute("SELECT * FROM stats")
             }
     return {
+        "consultation": True,
         "books": [
             {"name": b, "passages": sum(r["book"] == b for r in lib.rows)}
             for b in lib.books
@@ -122,9 +126,20 @@ def start(body: Ask, request: Request):
 
     def run():
         try:
-            result = research(
-                lib, body.question, emit, job["stop"], body.mode, body.extended
-            )
+            if body.mode == "consult":
+                result = consult(
+                    lib,
+                    body.question,
+                    emit,
+                    job["stop"],
+                    body.online,
+                    body.extended,
+                    personalize=body.personalize,
+                )
+            else:
+                result = research(
+                    lib, body.question, emit, job["stop"], body.mode, body.extended
+                )
             with lock:
                 if job["stop"].is_set():
                     job["state"] = "cancelled"

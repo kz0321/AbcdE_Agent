@@ -19,7 +19,7 @@ def main():
         )
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
-        page.goto(args.url)
+        page.goto(args.url.rstrip("/")+"/library.html")
         page.locator("nav button").first.wait_for()
         assert page.locator("nav button").count() == 8
         page.locator("nav button").nth(1).click()
