@@ -1,3 +1,4 @@
+<p align="center"><img src="web/mark.svg" width="64" alt="AbcdE"></p>
 <h1 align="center">AbcdE 中医问诊助手</h1>
 <p align="center">从患者主诉开始，结合中医文献与现代健康资料，给出初步问诊方向。</p>
 <p align="center"><a href="README.md">English</a> / <a href="README.zh-CN.md">简体中文</a></p>
@@ -6,7 +7,7 @@
 
 描述不适、补充起病时间或诱因，查看下一步需要厘清的问题。系统先检查部分急症信号，再按症状主题检索本地古籍，并可从美国国家医学图书馆 MedlinePlus 读取现代健康资料。在线资料只收到标准主题词；DeepSeek 辅助分析单独选择，启用后才会发送主诉及本次命中资料。没有模型密钥时，基础问诊使用预设症状主题和追问，覆盖有限；未识别急症信号不能排除急病。尚未经过临床验证，不能用于确诊、开方或调整用药。古籍查证作为独立入口保留。
 
-[患者口语检索实验](evaluation/symptom-benchmark.md) / [问诊回答界面](assets/consult-answer.png)
+[患者口语检索实验](evaluation/symptom-benchmark.md) / [问诊回答界面](assets/consult-answer.png) / [手机界面](assets/consult-mobile.png)
 
 ## 本地运行
 
@@ -23,6 +24,8 @@ python scripts/verify_corpus.py
 # $env:DEEPSEEK_API_KEY = Read-Host -MaskInput 'DeepSeek key'
 python -m abcde
 ```
+
+首次启动会从固定版本的 ModelScope 镜像下载并逐文件校验 [BAAI/bge-small-zh-v1.5](https://huggingface.co/BAAI/bge-small-zh-v1.5) 并在本地为 8,455 段古籍编码，CPU 上需数分钟。已有完整模型可在启动前设置 `$env:ABCDE_BGE_MODEL_DIR = 'D:\models\bge-small-zh-v1.5'`。也可从 [ModelScope 镜像](https://modelscope.cn/models/AI-ModelScope/bge-small-zh-v1.5) 获取相同权重与分词文件。索引缓存在 `ABCDE_HOME` 中；设置本地模型路径后，复用缓存和查询都可离线运行。模型缺失或权重校验失败时会报错。
 
 打开 [本地工作台](http://127.0.0.1:8788/)。目录和原文可离线浏览；模型查证需要有效密钥，问题和本次命中的原文片段会提交给 DeepSeek。密钥通过环境变量传入，项目不会自动加载 `.env`。默认模型为 `deepseek-flash`，可用 `DEEPSEEK_MODEL` 修改。缓存位置由 `ABCDE_HOME` 指定。
 
@@ -43,8 +46,8 @@ python scripts/fetch_extended.py
 
 ## 方法与评测
 
-核心馆藏使用中文简繁归一、BM25、在馆藏上训练的 96 维 LSA 向量和 RRF 排名融合。术语表连通古名、现代名及英文检索词。Agent 每轮选择查术语、检索或读上下文，得到证据后生成回答。每一条回答必须附已读段落的逐字引文；引文校验不等于对解释本身的专家审核。上述引文核验和旧评测针对独立的古籍查证模式。
+核心馆藏使用 SQLite BM25 与中文 BGE 双路检索，再用 RRF 合并各路前 160 段。问诊模式让 BGE 读取患者的原始主诉，BM25 使用匹配到的中医症状词。扩展馆藏沿用独立的词法索引。术语表连通古名、现代名及英文检索词。Agent 每轮选择查术语、检索或读上下文，得到证据后生成回答。每一条回答必须附已读段落的逐字引文；引文校验不等于对解释本身的专家审核。上述引文核验和旧评测针对独立的古籍查证模式。
 
-20 道自建问题实际运行三种模式，共 60 次。16 道有出处的问题中，普通单轮、单轮术语扩展、多步 Agent 的最终引文分别有 **10、14、14 道**命中全部预设来源标记。4 道无依据问题三组均拒答。[评测记录与局限](evaluation/README.md)
+此前的 LSA 版本针对 20 道自建问题实际运行三种模式，共 60 次。16 道有出处的问题中，普通单轮、单轮术语扩展、多步 Agent 的最终引文分别有 **10、14、14 道**命中全部预设来源标记。4 道无依据问题三组均拒答。[评测记录与局限](evaluation/README.md)
 
 **开源归属**：代码采用 AGPL-3.0-or-later。古籍数字文本、术语表和外部语料的许可单独列示。技术思路来自 Khoj Research Lab，桌面工作台参考 desktop-agent-ui，仓库展示参考 OpenHarness。[上游项目](THIRD_PARTY_NOTICES.md)

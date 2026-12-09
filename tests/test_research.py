@@ -11,6 +11,13 @@ class ResearchTests(unittest.TestCase):
     def setUpClass(cls):
         cls.lib = Library()
 
+    def test_default_core_encoder(self):
+        info = self.lib.encoder.info
+        self.assertEqual(info["model"], "BAAI/bge-small-zh-v1.5")
+        self.assertEqual(self.lib.encoder.vectors.shape, (len(self.lib.rows), 512))
+        self.assertEqual(info["method"], "BM25 + BGE-zh + RRF")
+        self.assertFalse(hasattr(self.lib, "vectorizer"))
+
     def test_full_snapshot(self):
         verify()
 

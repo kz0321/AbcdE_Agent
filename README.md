@@ -1,3 +1,4 @@
+<p align="center"><img src="web/mark.svg" width="64" alt="AbcdE"></p>
 <h1 align="center">AbcdE Agent</h1>
 <p align="center"><strong>A Chinese-language symptom consultation assistant with classical and modern health sources</strong></p>
 <p align="center"><a href="README.md">English</a> &nbsp; / &nbsp; <a href="README.zh-CN.md">简体中文</a></p>
@@ -7,11 +8,11 @@ Describe a symptom in everyday Chinese, answer follow-up questions, and inspect 
 
 ![Patient consultation workspace](assets/consult.png)
 
-[Patient-query retrieval comparison](evaluation/symptom-benchmark.md) / [Consultation response](assets/consult-answer.png)
+[Patient-query retrieval comparison](evaluation/symptom-benchmark.md) / [Consultation response](assets/consult-answer.png) / [Mobile layout](assets/consult-mobile.png)
 
 ## Quick start
 
-Requires **Python 3.12+**, SQLite with FTS5 (included with standard CPython builds), and a DeepSeek account for model-assisted answers. The complete primary corpus is included in the clone. No separate embedding model download is required.
+Requires **Python 3.12+**, SQLite with FTS5 (included with standard CPython builds), and a DeepSeek account for model-assisted answers. The complete primary corpus is included in the clone. On first launch the service downloads [BAAI/bge-small-zh-v1.5](https://huggingface.co/BAAI/bge-small-zh-v1.5), from its pinned ModelScope mirror, verifies all six files, and encodes all 8,455 core passages. Allow several minutes on CPU. For offline startup, point `ABCDE_BGE_MODEL_DIR` to an existing model directory containing the tokenizer, config and safetensors. Keep the model and the index cache under `ABCDE_HOME` available for later launches; the model directory can also be elsewhere.
 
 ```sh
 git clone https://github.com/kz0321/AbcdE_Agent.git
@@ -53,11 +54,11 @@ After a successful build, refresh the workbench and enable the extended collecti
 
 ## How it works
 
-1. **Search.** The core index combines SQLite FTS5 BM25 over normalized Chinese bigrams with dense **96-dimensional latent semantic analysis** trained on the corpus. Reciprocal rank fusion merges the two candidate lists. Simplified and traditional queries share a retrieval representation; citations retain original characters. The larger external archive uses its own lexical index.
+1. **Search.** The core index combines SQLite FTS5 BM25 over normalized Chinese bigrams with local **BAAI/bge-small-zh-v1.5** embeddings (normalized CLS vectors). Reciprocal rank fusion merges the two candidate lists. Simplified and traditional queries share a retrieval representation; citations retain original characters. The larger external archive uses its own lexical index.
 2. **Inspect.** The bounded DeepSeek tool loop can look up a bilingual alias, search again with a narrower query, or open a source passage and its neighbors in the same wiki page. Explicitly named core works constrain the final sources. Each step is visible in the workbench.
 3. **Verify.** Each returned claim must carry an observed source ID and an exact, contiguous quote from that passage. Invalid references trigger a repair or an abstention. This checks provenance and exact quotation; interpreting historical texts and assessing clinical assertions require independent expertise.
 
-## Release evaluation
+## Historical literature-mode evaluation (LSA release)
 
 Twenty documented questions were run in three modes against the same core corpus and model. These are a small project-authored evaluation, separate from the literature archive.
 
@@ -78,4 +79,4 @@ python -m evaluation.run    # billed provider calls; writes evaluation/results.j
 
 For browser acceptance, install Playwright separately, run `python -m playwright install chromium`, start the server, and run `python scripts/check_ui.py`. This exercises a live answer and cancellation. The same script accepts a desktop browser executable and the [desktop-agent-ui](https://github.com/Ludi-Herry/desktop-agent-ui) clipping audit.
 
-This repository is the **2026 open-source reconstruction** of AbcdE. Its retrieval pipeline, published corpus and release evaluation describe this version. [Code license](LICENSE) · [Data licenses](data/README.md) · [Upstream credits](THIRD_PARTY_NOTICES.md)
+This repository is the **2026 open-source reconstruction** of AbcdE. Its retrieval pipeline, published corpus and historical release evaluation are documented separately. [Code license](LICENSE) · [Data licenses](data/README.md) · [Upstream credits](THIRD_PARTY_NOTICES.md)

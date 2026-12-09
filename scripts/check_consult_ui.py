@@ -32,6 +32,11 @@ def main():
                 )
                 assert audit["cut"] == 0, audit
 
+        assert page.locator('link[rel="icon"]').get_attribute("href") == "/mark.svg"
+        assert page.locator(".brand img").evaluate(
+            "el=>el.complete && el.naturalWidth>0"
+        )
+        assert page.locator("#q").is_visible()
         page.locator("#send").hover()
         layout()
         if args.screenshot:
@@ -51,6 +56,9 @@ def main():
         layout()
         if args.screenshot:
             page.screenshot(path=str(args.screenshot.with_stem("consult-answer")))
+        assert page.locator(".past-trace ol").first.text_content().find("BGE") >= 0
+        assert page.locator("#turns button").count() == 1
+        page.locator("#turns button").first.click()
         page.locator("#q").fill("现在胸口很疼，喘不过气")
         page.locator("#send").click()
         page.locator(".urgent").wait_for()
@@ -59,7 +67,12 @@ def main():
         assert not page.locator(".turn").count()
         page.set_viewport_size({"width": 390, "height": 844})
         layout()
+        if args.screenshot:
+            page.screenshot(path=str(args.screenshot.with_stem("consult-mobile")))
+        page.locator("#options").click()
+        assert "BGE" in page.locator("#retrieval").inner_text()
         page.locator("#online").uncheck()
+        page.keyboard.press("Escape")
         page.locator("#q").fill("饭后反酸")
         page.locator("#q").press("Control+Enter")
         page.locator(".ref").wait_for()

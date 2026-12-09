@@ -8,3 +8,6 @@ threadpoolctl>=3,<4
 fastapi>=0.115,<1
 uvicorn>=0.30,<1
 ijson>=3.3,<4
+torch>=2.5,<3
+transformers>=4.47,<5
+huggingface-hub>=0.30,<1

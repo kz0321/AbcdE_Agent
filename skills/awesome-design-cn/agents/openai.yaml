@@ -1,0 +1,4 @@
+interface:
+  display_name: "Awesome Design CN"
+  short_description: "Design original vector logos and app icons"
+  default_prompt: "Use $awesome-design-cn to design an original logo and favicon."

@@ -25,7 +25,7 @@ def main():
     p.add_argument("--out", type=Path, default=EVAL / "symptom-results.json")
     args = p.parse_args()
     torch.set_num_threads(6)
-    lib = Library()
+    lib = Library(benchmark_lsa=True)
     tokenizer = AutoTokenizer.from_pretrained(args.model, local_files_only=True)
     device = "cuda" if torch.cuda.is_available() else "cpu"
     model = (

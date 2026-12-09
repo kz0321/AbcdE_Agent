@@ -265,10 +265,12 @@ def consult(
         }
     claims, web, steps, questions = [], [], [], []
     for _, terms, topic, education, question in matched:
-        passages = lib.search(terms, 6)
+        passages = lib.search(terms, 6, dense_query=q)
         if extended:
             passages += lib.extended_search(terms, 2)
-        event("search", f"{terms} / {len(passages)} 个候选段落")
+        event(
+            "search", f"核心馆藏 BM25 + 中文 BGE / {terms} / {len(passages)} 个候选段落"
+        )
         # Display only the historical symptom term, never turn a historical recipe into advice.
         for row in passages:
             raw = row["text"]

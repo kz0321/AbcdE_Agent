@@ -5,3 +5,7 @@
 * [OpenHarness](https://github.com/HKUDS/OpenHarness), MIT, inspired the bilingual repository overview and architecture presentation. No upstream logos or artwork are included.
 * [Awesome-TCM-LLM](https://github.com/tyang816/Awesome-TCM-LLM) informed the choice of an explicit terminology lookup and an evidence-based evaluation. Source aliases and document citations are exposed independently.
 * Data snapshots, contributor credits and their distinct licenses are documented in [data/README.md](data/README.md). Runtime packages retain their upstream licenses.
+
+* [BAAI/bge-small-zh-v1.5](https://huggingface.co/BAAI/bge-small-zh-v1.5), MIT, supplies the local Chinese encoder. Model weights are distributed by the model publisher.
+* [Jobbole's Chinese design resource directory](https://github.com/jobbole/awesome-design-cn/tree/30b5e849c9fa7ace75377843c7eafba42520207b) informed the original mortar and speech-bubble mark. [Design skill](skills/awesome-design-cn/SKILL.md).
+* [Agno Agent UI](https://github.com/agno-agi/agent-ui/tree/6dad9593fca6756e1813e4f4b3b2620be6377691), MIT, informed the session sidebar, message area, composer and return-to-latest control. The implementation uses the existing AbcdE API. [Interaction skill](skills/agno-agent-ui/SKILL.md).

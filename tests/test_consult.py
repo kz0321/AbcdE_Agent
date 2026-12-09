@@ -35,6 +35,7 @@ class ConsultationTests(unittest.TestCase):
         fetch = Mock(return_value=ref)
         result = self.ask("最近躺下很久才睡着，没有胸痛", fetch=fetch)
         fetch.assert_called_once_with("insomnia")
+        self.assertIn("躺下很久才睡着", self.lib.search.call_args.kwargs["dense_query"])
         self.assertEqual(result["claims"][0]["quote"], "不得眠")
         self.assertEqual(result["web"], [ref])
 

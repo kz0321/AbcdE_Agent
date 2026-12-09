@@ -4,135 +4,152 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>AbcdE 中医问诊助手</title>
+    <link rel="icon" type="image/svg+xml" href="/mark.svg" />
     <link rel="stylesheet" href="/consult.css" />
   </head>
   <body>
-    <header>
-      <div class="bar">
-        <a class="brand" href="/" aria-label="中医问诊首页"
-          ><svg
-            width="34"
-            height="34"
-            viewBox="0 0 40 40"
-            fill="none"
-            aria-hidden="true"
-          >
-            <rect width="40" height="40" rx="10" fill="currentColor" />
-            <g
-              stroke="#fff"
-              stroke-width="1.5"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <path
-                d="M10 28c9-2 15-10 19-18M18 23c-5-1-6-5-5-10 5 2 7 6 5 10ZM23 18c1-5 4-8 8-9-1 5-4 8-8 9ZM19 23c5-4 9-4 12-3-3 4-7 5-12 3Z"
-              />
-            </g></svg
-          ><b>AbcdE</b><span>中医问诊助手</span></a
-        >
-        <nav aria-label="工作区">
-          <a aria-current="page" href="/">症状咨询</a
-          ><a href="/library.html">古籍查证 ↗</a>
-        </nav>
-      </div>
-    </header>
-    <main>
-      <section class="workspace">
-        <div id="intro">
-          <h1>哪里不舒服？</h1>
-          <p class="lead">用自己的话描述症状。可以从最困扰你的一件事说起。</p>
-        </div>
-        <div id="history" role="log" aria-label="本次问诊记录"></div>
-        <form id="form">
-          <label for="q" id="qlabel">你的症状</label
-          ><textarea
-            id="q"
-            maxlength="1200"
-            rows="3"
-            required
-            placeholder="例如：这两周晚上躺下很久才能睡着，早上起来还是觉得累。"
-          ></textarea>
-          <div class="actions">
-            <span id="counter">0 / 1,200 字</span
-            ><button id="stop" type="button" hidden>停止</button
-            ><button class="primary" id="send" type="submit">
-              开始咨询 <span aria-hidden="true">↗</span>
-            </button>
-          </div>
-        </form>
-        <div class="examples" id="examples">
-          <span>试试这些描述</span>
-          <div>
-            <button
-              type="button"
-              data-example="最近总是躺下很久才睡着，白天很困。"
-            >
-              晚上睡不着</button
-            ><button
-              type="button"
-              data-example="这几天晚饭后嘴里总冒酸水，躺下更明显。"
-            >
-              饭后反酸</button
-            ><button
-              type="button"
-              data-example="我已经连续几天排便困难，大便又干又硬。"
-            >
-              排便困难
-            </button>
-          </div>
-        </div>
-        <p id="state" role="status" aria-live="polite"></p>
-        <details id="trace" hidden>
-          <summary>查看本轮检索记录</summary>
-          <ol id="events"></ol>
-        </details>
-        <button id="reset" type="button" hidden>结束并清除本次问诊</button>
-      </section>
-      <aside>
-        <section class="guide">
-          <h2>问诊前记一记</h2>
-          <ol>
-            <li>
-              <div>
-                <b>从什么时候开始</b>
-                <p>持续多久，最近是否加重。</p>
-              </div>
-            </li>
-            <li>
-              <div>
-                <b>哪里不适，什么感觉</b>
-                <p>尽量描述部位、频率和诱因。</p>
-              </div>
-            </li>
-            <li>
-              <div>
-                <b>还有哪些变化</b>
-                <p>如睡眠、食欲、排便或用药变化。</p>
-              </div>
-            </li>
-          </ol>
-        </section>
-        <section class="settings">
-          <h2>资料与隐私</h2>
-          <label
-            ><input type="checkbox" id="online" checked /> 联网查健康资料</label
-          ><small>仅向 MedlinePlus 查询标准症状词。</small
-          ><label
-            ><input type="checkbox" id="personal" disabled /> 使用 DeepSeek
-            辅助分析</label
-          ><small id="privacy">启用后会发送本次主诉与引用资料。</small
-          ><label id="extLabel" hidden
-            ><input type="checkbox" id="extended" /> 包含扩展中医文献</label
-          >
-        </section>
-      </aside>
-    </main>
-    <footer>
-      <strong>就医提醒</strong
-      ><span
-        >突然胸痛、严重呼吸困难或一侧肢体无力，请立即联系当地急救。在线咨询不能替代面诊。</span
+    <a class="skip" href="#q">跳到症状输入框</a>
+    <aside class="rail">
+      <a class="brand" href="/"
+        ><img src="/mark.svg" width="42" height="42" alt="" /><span
+          ><b>AbcdE</b><small>中医问诊助手</small></span
+        ></a
       >
-    </footer>
+      <button id="new" class="new">
+        <svg class="ic" aria-hidden="true"><use href="/icons.svg#plus" /></svg
+        >新问诊
+      </button>
+      <nav aria-label="工作区">
+        <a href="/" aria-current="page"
+          ><svg class="ic" aria-hidden="true">
+            <use href="/icons.svg#chat" /></svg
+          >症状咨询</a
+        ><a href="/library.html"
+          ><svg class="ic" aria-hidden="true">
+            <use href="/icons.svg#book" /></svg
+          >古籍查证<span class="end">↗</span></a
+        >
+      </nav>
+      <section class="outline">
+        <h2>本次问诊</h2>
+        <p id="empty-outline">尚无问诊记录</p>
+        <ol id="turns"></ol>
+      </section>
+      <div class="rail-foot">
+        <svg class="ic" aria-hidden="true"><use href="/icons.svg#lock" /></svg
+        ><span>问诊记录仅在本页显示</span>
+      </div>
+    </aside>
+    <div class="surface">
+      <header>
+        <span class="breadcrumb"
+          ><img
+            class="mobile-logo"
+            src="/mark.svg"
+            alt=""
+            width="26"
+            height="26"
+          />问诊工作台 <i>/</i> <b>症状咨询</b></span
+        ><button id="options" aria-haspopup="dialog">
+          <svg class="ic" aria-hidden="true">
+            <use href="/icons.svg#settings" /></svg
+          >资料与隐私
+        </button>
+      </header>
+      <main id="flow">
+        <div class="column">
+          <section id="intro">
+            <img src="/mark.svg" width="68" height="68" alt="" />
+            <h1>今天，哪里不舒服？</h1>
+            <p>用自己的话描述症状，我们从最困扰你的那件事开始。</p>
+          </section>
+          <div id="examples">
+            <h2>从常见症状开始</h2>
+            <div class="starters">
+              <button
+                type="button"
+                data-example="最近总是躺下很久才睡着，白天很困。"
+              >
+                <svg class="ic" aria-hidden="true">
+                  <use href="/icons.svg#moon" /></svg
+                ><span>晚上睡不着</span><i>↗</i></button
+              ><button
+                type="button"
+                data-example="这几天晚饭后嘴里总冒酸水，躺下更明显。"
+              >
+                <svg class="ic" aria-hidden="true">
+                  <use href="/icons.svg#cup" /></svg
+                ><span>饭后反酸</span><i>↗</i></button
+              ><button
+                type="button"
+                data-example="我已经连续几天排便困难，大便又干又硬。"
+              >
+                <svg class="ic" aria-hidden="true">
+                  <use href="/icons.svg#wave" /></svg
+                ><span>排便困难</span><i>↗</i>
+              </button>
+            </div>
+          </div>
+          <div id="history" role="log" aria-label="本次问诊记录"></div>
+          <div class="feedback">
+            <p id="state" role="status" aria-live="polite"></p>
+            <details id="trace" hidden>
+              <summary>本轮工具记录</summary>
+              <ol id="events"></ol>
+            </details>
+          </div>
+          <button id="reset" hidden>结束并清除本次问诊</button>
+        </div>
+      </main>
+      <div class="dock">
+        <div class="column">
+          <button id="latest" hidden>↓ 回到最新消息</button>
+          <form id="form">
+            <label for="q" id="qlabel">你的症状</label
+            ><textarea
+              id="q"
+              rows="2"
+              maxlength="1200"
+              required
+              placeholder="可以说说哪里不适、持续了多久，以及最近有什么变化…"
+            ></textarea>
+            <div class="actions">
+              <small id="counter">0 / 1,200 字</small
+              ><button type="button" id="stop" hidden>停止</button
+              ><button class="primary" id="send">开始咨询 ↗</button>
+            </div>
+          </form>
+          <footer>
+            突然胸痛、严重呼吸困难或单侧肢体无力，请立即联系当地急救。在线咨询不能替代面诊。
+          </footer>
+        </div>
+      </div>
+    </div>
+    <dialog id="prefs">
+      <div class="dialog-head">
+        <h2>资料与隐私</h2>
+        <button id="close" aria-label="关闭设置">关闭</button>
+      </div>
+      <div class="setting">
+        <b>核心馆藏检索</b><small id="retrieval">正在读取索引状态…</small>
+      </div>
+      <div class="setting">
+        <label
+          ><input type="checkbox" id="online" checked /> 联网查健康资料</label
+        ><small>仅向 MedlinePlus 查询标准症状词。</small>
+      </div>
+      <div class="setting">
+        <label
+          ><input type="checkbox" id="personal" disabled /> 使用 DeepSeek
+          辅助分析</label
+        ><small id="privacy">启用后会发送本次主诉与引用资料。</small>
+      </div>
+      <div id="extLabel" class="setting" hidden>
+        <label><input type="checkbox" id="extended" /> 包含扩展中医文献</label
+        ><small>TCMOC 与 ModelScope 使用独立词法索引。</small>
+      </div>
+      <a class="mobile-library" href="/library.html">打开古籍查证 ↗</a>
+    </dialog>
     <script defer src="/consult.js"></script>
   </body>
 </html>

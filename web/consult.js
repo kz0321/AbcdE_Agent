@@ -32,6 +32,7 @@ function lock(value) {
   $("stop").hidden = !value;
   $("stop").disabled = !active;
   $("reset").disabled = value;
+  $("new").disabled = value;
   $("online").disabled = value;
   $("personal").disabled = value || !modelReady;
   $("extended").disabled = value;
@@ -95,6 +96,46 @@ function render(section, r) {
   });
   section.append(refs);
 }
+const flow = $("flow"),
+  prefs = $("prefs");
+$("options").onclick = () => prefs.showModal();
+$("close").onclick = () => prefs.close();
+prefs.addEventListener("click", (e) => {
+  if (
+    e.target === prefs &&
+    (e.offsetX < 0 ||
+      e.offsetY < 0 ||
+      e.offsetX > prefs.clientWidth ||
+      e.offsetY > prefs.clientHeight)
+  )
+    prefs.close();
+});
+const atBottom = () =>
+  flow.scrollHeight - flow.scrollTop - flow.clientHeight < 60;
+function latest() {
+  flow.scrollTop = flow.scrollHeight;
+}
+$("latest").onclick = latest;
+flow.addEventListener("scroll", () => {
+  $("latest").hidden = atBottom() || !context.length;
+});
+$("new").onclick = () => {
+  if (
+    !busy &&
+    (!context.length ||
+      window.confirm("开始新问诊会清除本页已有记录，继续吗？"))
+  )
+    clearInfo();
+};
+function indexTurn(sec, text) {
+  const item = node("li"),
+    b = node("button", String(context.length).padStart(2, "0") + "  " + text);
+  b.title = text;
+  b.onclick = () => sec.scrollIntoView({ block: "start" });
+  item.append(b);
+  $("turns").append(item);
+  $("empty-outline").hidden = true;
+}
 function clearInfo() {
   $("intro").hidden = false;
   $("history").replaceChildren();
@@ -107,6 +148,10 @@ function clearInfo() {
   $("qlabel").textContent = "你的症状";
   $("state").textContent = "";
   context.length = 0;
+  $("turns").replaceChildren();
+  $("empty-outline").hidden = false;
+  $("latest").hidden = true;
+  flow.scrollTop = 0;
   $("q").value = "";
   count();
   $("q").focus();
@@ -145,7 +190,7 @@ $("form").onsubmit = async (e) => {
     return;
   }
   const status = $("state"),
-    shift = window.scrollY;
+    shift = flow.scrollTop;
   const sec = node("section", "", "turn");
   sec.append(
     node("b", context.length ? "你的补充" : "你的主诉", "turnlabel"),
@@ -179,7 +224,16 @@ $("form").onsubmit = async (e) => {
       $("trace").hidden = !j.events.length;
       if (j.state === "done") {
         render(sec, j.result);
+        if (j.events.length) {
+          const details = node("details", "", "past-trace");
+          const events = node("ol");
+          events.append(...j.events.map((e) => node("li", e.detail)));
+          details.append(node("summary", "本轮工具记录"), events);
+          sec.append(details);
+          $("trace").hidden = true;
+        }
         context.push(text);
+        indexTurn(sec, text);
         finished = true;
         status.textContent = "本轮问诊已完成";
         break;
@@ -210,8 +264,9 @@ $("form").onsubmit = async (e) => {
     $("examples").hidden = !!context.length;
     $("qlabel").textContent = context.length ? "补充本次主诉" : "你的症状";
     $("send").textContent = context.length ? "发送补充 ↗" : "开始咨询 ↗";
-    if (finished && window.scrollY === shift)
-      sec.scrollIntoView({ block: "nearest" });
+    if (finished && flow.scrollTop === shift)
+      sec.scrollIntoView({ block: "start" });
+    $("latest").hidden = atBottom() || !context.length;
   }
 };
 (async () => {
@@ -220,6 +275,15 @@ $("form").onsubmit = async (e) => {
     const s = await api("/api/library");
     if (!s.consultation)
       throw Error("此端口仍运行旧版服务。请使用更新后的问诊工作台。");
+    $("retrieval").textContent = s.retrieval
+      ? s.retrieval.method +
+        " / " +
+        s.retrieval.passages.toLocaleString() +
+        " 个段落"
+      : "当前服务尚未加载中文 BGE";
+    if (!s.retrieval)
+      $("state").textContent =
+        "当前端口仍在使用旧检索服务。请打开新版预览，或重新启动后端。";
     modelReady = s.configured;
     ready = true;
     if (!modelReady)

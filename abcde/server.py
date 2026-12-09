@@ -67,6 +67,7 @@ def library(request: Request):
             }
     return {
         "consultation": True,
+        "retrieval": lib.encoder.info,
         "books": [
             {"name": b, "passages": sum(r["book"] == b for r in lib.rows)}
             for b in lib.books

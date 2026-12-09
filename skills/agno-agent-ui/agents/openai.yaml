@@ -1,0 +1,4 @@
+interface:
+  display_name: "Agno Agent UI"
+  short_description: "Adapt Agno chat layouts, tool events and cited answers to an app"
+  default_prompt: "Use $agno-agent-ui to improve the chat layout and tool feedback."

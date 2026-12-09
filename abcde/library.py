@@ -61,7 +61,7 @@ def fts_query(words):
 
 
 class Library:
-    def __init__(self):
+    def __init__(self, *, benchmark_lsa=False):
         CACHE.mkdir(parents=True, exist_ok=True)
         path = DATA / "passages.jsonl.gz"
         self.rows = [
@@ -94,12 +94,21 @@ class Library:
             ),
         )
         self.db.commit()
+        fingerprint = hashlib.sha256(path.read_bytes()).hexdigest()[:16]
+        self.encoder = None
+        if benchmark_lsa:
+            self._fit_lsa(docs, fingerprint)
+        else:
+            from .embedding import ChineseBGE
+
+            self.encoder = ChineseBGE(docs, fingerprint, CACHE)
+
+    def _fit_lsa(self, docs, fingerprint):
         # A shared vocabulary makes the lexical/latent comparison reproducible without model downloads.
         self.vectorizer = TfidfVectorizer(
             analyzer=tokens, min_df=2, max_features=32000, sublinear_tf=True
         )
         tfidf = self.vectorizer.fit_transform(docs)
-        fingerprint = hashlib.sha256(path.read_bytes()).hexdigest()[:16]
         cache = CACHE / ("lsa-v1-" + fingerprint + ".npz")
         self.svd = TruncatedSVD(n_components=96, n_iter=5, random_state=42)
         if cache.exists():
@@ -129,7 +138,7 @@ class Library:
         src = self.sources[row["id"].split("-")[0]]
         return {**row, "source": src["source"], "collection": "古籍原文"}
 
-    def search(self, query, limit=6, expand=False, book=None):
+    def search(self, query, limit=6, expand=False, book=None, dense_query=None):
         terms = self.lookup(query) if expand else []
         query = norm(
             query + " " + " ".join(v["term"] + " " + v["modern"] for v in terms)
@@ -151,14 +160,15 @@ class Library:
                 "SELECT rowid FROM idx WHERE idx MATCH ? AND (? IS NULL OR book=?) ORDER BY rank LIMIT 160",
                 (phrase, book, book),
             ).fetchall()
-        if not candidates and not np.any(self.vectorizer.transform([query]).data):
-            return []
-        q = self.vectorizer.transform([query]) @ self.components.T
+        if self.encoder is not None:
+            dense = self.encoder.scores(norm(dense_query or query).strip())
+        else:
+            q = self.vectorizer.transform([query]) @ self.components.T
+            dense = self.vectors @ normalize(q).ravel() if np.any(q) else None
         scores = np.zeros(len(self.rows))
         for rank, (n,) in enumerate(candidates):
             scores[n - 1] = 1 / (61 + rank)
-        if np.any(q):
-            dense = self.vectors @ normalize(q).ravel()
+        if dense is not None:
             if book:
                 dense[[r["book"] != book for r in self.rows]] = -1
             for rank, i in enumerate(np.argsort(-dense, kind="stable")[:160]):
