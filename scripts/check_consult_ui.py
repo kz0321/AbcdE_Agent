@@ -1,9 +1,8 @@
-"""Exercise the patient UI against the running backend using synthetic symptoms."""
+"""Exercise the patient workspace with synthetic symptoms on a local live server."""
 
 import argparse
 from pathlib import Path
-
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 
 
 def main():
@@ -21,67 +20,124 @@ def main():
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.goto(args.url)
-        page.wait_for_function("!document.querySelector('#send').disabled")
+        q = page.locator("#q")
+        expect(page.locator("#send")).to_be_enabled(timeout=30000)
+        assert page.request.get(args.url + "/library.html").status == 404
+        assert not page.get_by_text("古籍查证", exact=True).count()
 
         def layout():
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             if args.clip_audit:
                 script = args.clip_audit.read_text("utf8")
-                audit = page.evaluate(
-                    "(" + script[script.index("(opts = {})") :].strip() + ")", {}
+                assert (
+                    page.evaluate(
+                        "(" + script[script.index("(opts = {})") :].strip() + ")", {}
+                    )["cut"]
+                    == 0
                 )
-                assert audit["cut"] == 0, audit
 
-        assert page.locator('link[rel="icon"]').get_attribute("href") == "/mark.svg"
-        assert page.locator(".brand img").evaluate(
-            "el=>el.complete && el.naturalWidth>0"
-        )
-        assert page.locator("#q").is_visible()
-        page.locator("#send").hover()
+        def snap(stem):
+            if args.screenshot:
+                page.screenshot(path=str(args.screenshot.with_stem(stem)))
+
         layout()
-        if args.screenshot:
-            page.screenshot(path=str(args.screenshot))
+        snap("consult")
         page.get_by_role("button", name="晚上睡不着").click()
-        page.locator("#q").dispatch_event("compositionend")
-        page.locator("#q").press("Control+Enter")
-        assert page.locator(".turn").count() == 0
-        page.locator("#send").click()
-        page.locator(".turn .follow").wait_for(timeout=45000)
-        page.locator(".ref summary").click()
-        assert page.locator(".ref a").count() > 0
-        print(
-            "Web references:",
-            page.locator('a[href^="https://medlineplus.gov"]').count(),
-        )
-        layout()
-        if args.screenshot:
-            page.screenshot(path=str(args.screenshot.with_stem("consult-answer")))
-        assert page.locator(".past-trace ol").first.text_content().find("BGE") >= 0
-        assert page.locator("#turns button").count() == 1
-        page.locator("#turns button").first.click()
-        page.locator("#q").fill("现在胸口很疼，喘不过气")
-        page.locator("#send").click()
-        page.locator(".urgent").wait_for()
-        assert page.locator(".urgent").count() == 1
-        page.locator("#reset").click()
+        page.locator("#duration").fill("两周")
+        page.locator("#insert").click()
+        assert "持续时间：两周" in q.input_value()
+        q.dispatch_event("compositionend")
+        q.press("Control+Enter")
         assert not page.locator(".turn").count()
-        page.set_viewport_size({"width": 390, "height": 844})
-        layout()
-        if args.screenshot:
-            page.screenshot(path=str(args.screenshot.with_stem("consult-mobile")))
-        page.locator("#options").click()
-        assert "BGE" in page.locator("#retrieval").inner_text()
-        page.locator("#online").uncheck()
-        page.keyboard.press("Escape")
-        page.locator("#q").fill("饭后反酸")
-        page.locator("#q").press("Control+Enter")
-        page.locator(".ref").wait_for()
+        page.locator("#send").click()
+        expect(page.locator(".turn .follow")).to_be_visible(timeout=50000)
         page.locator(".ref summary").click()
-        assert "本次未联网" in page.locator(".ref").inner_text()
+        expect(page.locator(".ref a").first).to_be_visible()
+        assert "BGE" in page.locator(".past-trace ol").text_content()
+        page.locator("#tab-ref").click()
+        expect(page.locator("#sourcebody a").first).to_be_visible()
         layout()
+        snap("consult-answer")
+        with page.expect_download() as download:
+            page.locator("#export").click()
+        assert "问诊记录" in download.value.suggested_filename
+        q.fill("仅第一场的草稿")
+        page.locator("#new").click()
+        assert q.input_value() == ""
+        assert not page.locator(".turn").count()
+        page.locator("#scope").select_option("local")
+        expect(page.locator("#webmode")).to_have_attribute("aria-pressed", "false")
+        page.locator("#file").set_input_files(
+            {
+                "name": "note.txt",
+                "mimeType": "text/plain",
+                "buffer": "饭后反酸".encode(),
+            }
+        )
+        expect(q).to_have_value("饭后反酸")
+        q.press("Control+Enter")
+        expect(page.locator(".ref")).to_be_visible(timeout=30000)
+        page.locator(".ref summary").click()
+        assert "未联网" in page.locator(".ref").inner_text()
+        page.locator("#find").fill("睡")
+        expect(page.locator(".session")).to_have_count(1)
+        page.locator(".session").click()
+        assert q.input_value() == "仅第一场的草稿"
+        expect(page.locator("#scope")).to_have_value("hybrid")
+        q.fill("现在胸痛，喘不过气")
+        page.locator("#send").click()
+        expect(page.locator(".urgent")).to_be_visible()
+        page.locator("#find").fill("")
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.locator("#navbtn").click()
+        page.locator("#new").click()
+        layout()
+        snap("consult-mobile")
+        page.locator("#notesbtn").click()
+        expect(page.locator("#notes")).to_be_visible()
+        page.locator("#closenotes").click()
+        page.locator("#navbtn").click()
+        page.locator("#options").click()
+        assert "BGE" in page.locator("#retrieval").text_content()
+        page.keyboard.press("Escape")
+        page.keyboard.press("Escape")
+        expect(page.locator("#q")).to_be_visible()
+        # Controlled backend failures for UI recovery and cancellation paths.
+        page.route(
+            "**/api/runs", lambda route: route.fulfill(status=503, body="unavailable")
+        )
+        q.fill("睡不着")
+        page.locator("#send").click()
+        expect(page.locator("#state")).to_contain_text("503")
+        expect(q).to_have_value("睡不着")
+        page.unroute("**/api/runs")
+        stopped = []
+        page.route("**/api/runs", lambda r: r.fulfill(json={"id": "ui-cancel"}))
+        page.route(
+            "**/api/runs/ui-cancel",
+            lambda r: r.fulfill(
+                json={
+                    "state": "cancelled" if stopped else "running",
+                    "events": [{"detail": "本地检索"}],
+                }
+            ),
+        )
+
+        def cancel(r):
+            stopped.append(True)
+            r.fulfill(json={"state": "stopping"})
+
+        page.route("**/api/runs/ui-cancel/cancel", cancel)
+        page.locator("#send").click()
+        page.locator("#stop").click()
+        expect(page.locator("#state")).to_contain_text("已停止")
+        expect(q).to_have_value("睡不着")
+        page.reload()
+        expect(page.locator(".session")).to_have_count(1)
+        assert not page.locator(".turn").count()
         assert not errors, errors
         print(
-            "desktop, mobile, source inspection, urgent follow-up, reset and offline consultation passed"
+            "PASS: real hybrid and offline consultations, urgent follow-up, session isolation, search, settings, local import/export, old route removal, desktop/mobile, simulated cancel/error recovery."
         )
         browser.close()
 

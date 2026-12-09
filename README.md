@@ -4,7 +4,7 @@
 <p align="center"><a href="README.md">English</a> &nbsp; / &nbsp; <a href="README.zh-CN.md">简体中文</a></p>
 <p align="center"><a href="#quick-start"><img src="https://img.shields.io/badge/Quick_start-Python_3.12-245640" alt="Quick start"></a> <a href="data/README.md"><img src="https://img.shields.io/badge/Corpus-8%2C455_passages-425b54" alt="8,455 passages"></a> <a href="evaluation/README.md"><img src="https://img.shields.io/badge/Evaluation-60_live_runs-476b68" alt="60 live runs"></a> <a href="LICENSE"><img src="https://img.shields.io/badge/Code-AGPLv3%2B-555a55" alt="Code license"></a></p>
 
-Describe a symptom in everyday Chinese, answer follow-up questions, and inspect the sources. The default consultation checks a limited set of warning signs, searches the local collection, and optionally retrieves MedlinePlus information by topic. It offers educational guidance and care navigation. It has no clinical validation and cannot establish a diagnosis or prescribe treatment. Free-text case details stay local unless the user explicitly enables DeepSeek assistance. The separate literature workspace retains the original research workflow.
+Describe a symptom in everyday Chinese, answer follow-up questions, and inspect the sources. The default consultation checks a limited set of warning signs, searches the local collection, and optionally retrieves MedlinePlus information by topic. It offers educational guidance and care navigation. It has no clinical validation and cannot establish a diagnosis or prescribe treatment. Free-text case details stay local unless the user explicitly enables DeepSeek assistance. The patient workspace supports in-memory conversations, local text-note import, cited answers, a symptom notebook and explicit export. Reloading clears the browser conversations.
 
 ![Patient consultation workspace](assets/consult.png)
 
@@ -25,13 +25,13 @@ python -m pip install -r requirements.txt
 python scripts/verify_corpus.py
 ```
 
-For optional model synthesis and the literature workspace, set `DEEPSEEK_API_KEY` **in the shell that starts the server**. For PowerShell 7 use `$env:DEEPSEEK_API_KEY = Read-Host -MaskInput 'DeepSeek key'`. In Bash use `read -rs DEEPSEEK_API_KEY && export DEEPSEEK_API_KEY`. Then:
+For optional model synthesis and the research API, set `DEEPSEEK_API_KEY` **in the shell that starts the server**. For PowerShell 7 use `$env:DEEPSEEK_API_KEY = Read-Host -MaskInput 'DeepSeek key'`. In Bash use `read -rs DEEPSEEK_API_KEY && export DEEPSEEK_API_KEY`. Then:
 
 ```sh
 python -m abcde
 ```
 
-Open **[localhost:8788](http://127.0.0.1:8788/)**. First launch builds an index from the published data. Set `ABCDE_HOME` to choose a cache drive; use `--port` to change the service port. The default model is `deepseek-flash`; `DEEPSEEK_MODEL` overrides it. Browsing, indexing and retrieval run locally. A research request sends the question and retrieved passages to DeepSeek. Keep the service on loopback. The backend records tool names and outcomes, never hidden reasoning. Recent runs are held in process memory, with session-scoped browser resume and cancellation.
+Open **[localhost:8788](http://127.0.0.1:8788/)**. First launch builds an index from the published data. Set `ABCDE_HOME` to choose a cache drive; use `--port` to change the service port. The default model is `deepseek-flash`; `DEEPSEEK_MODEL` overrides it. Indexing and core retrieval run locally. A research request sends the question and retrieved passages to DeepSeek. Keep the service on loopback. The backend records tool names and outcomes, never hidden reasoning. Recent runs are held in server process memory. The browser keeps conversations only for the current page and supports cancellation.
 
 ## Corpus
 
@@ -77,6 +77,6 @@ python -m unittest discover -s tests -v
 python -m evaluation.run    # billed provider calls; writes evaluation/results.json
 ```
 
-For browser acceptance, install Playwright separately, run `python -m playwright install chromium`, start the server, and run `python scripts/check_ui.py`. This exercises a live answer and cancellation. The same script accepts a desktop browser executable and the [desktop-agent-ui](https://github.com/Ludi-Herry/desktop-agent-ui) clipping audit.
+For browser acceptance, install Playwright separately, run `python -m playwright install chromium`, start the server, and run `python scripts/check_consult_ui.py`. This exercises the patient workspace, real retrieval, privacy controls and failure handling. The same script accepts a desktop browser executable and the [desktop-agent-ui](https://github.com/Ludi-Herry/desktop-agent-ui) clipping audit.
 
 This repository is the **2026 open-source reconstruction** of AbcdE. Its retrieval pipeline, published corpus and historical release evaluation are documented separately. [Code license](LICENSE) · [Data licenses](data/README.md) · [Upstream credits](THIRD_PARTY_NOTICES.md)
