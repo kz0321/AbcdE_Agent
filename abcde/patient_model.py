@@ -31,6 +31,7 @@ def synthesize(
     *,
     history=(),
     finish=False,
+    reopened=False,
     unclear_swallowing=False,
     swallow_chest=False,
 ):
@@ -50,10 +51,16 @@ def synthesize(
             + (
                 "\n本轮汇总辨证结论与方药方向，禁止追问。把患者亲口说的和你的推测分开。若只说睡前心烦，可以说“睡前心里还烦，这一点也要算进去”，但不能把“有心事”“劳累”或“焦虑”当成已知原因。没有能区分证型的线索时，说清睡眠表现和调护即可。"
                 if finish
-                else f"\n已回答 {result['followup_number'] - 1} 次追问，上限 {QUESTION_COUNT}。证据够用时现在就返回 assessment；否则写 ask 并生成对应选项。"
+                else f"\n本轮已回答 {result['followup_number'] - 1} 次追问，上限 {QUESTION_COUNT}。证据够用时现在就返回 assessment；否则写 ask 并生成对应选项。"
             ),
         }
     ]
+    if reopened and not finish:
+        messages[0]["content"] += (
+            "\n患者在上一轮结论后补充了信息，现开启新一轮追问。保留之前的病史，"
+            "结合新信息重排问题。除非需要急症处置或尽快面诊，先返回 ask，"
+            "从一个尚未回答且与这次补充有关的问题开始。"
+        )
     if unclear_swallowing:
         messages[0]["content"] += (
             "\n本次只知道吞咽不适，性质尚不明。严禁推断更像灼涩、不像梗阻或排除狭窄。"
@@ -119,6 +126,7 @@ def synthesize(
                     finish,
                     result.get("plan", []),
                     QUESTION_COUNT - result.get("followup_number", 1) + 1,
+                    require_question=reopened and not finish,
                 )
             except ValueError as exc:
                 if attempt:
@@ -133,13 +141,21 @@ def synthesize(
                 ]
 
 
-def validate(obj, sources, history, finish, fallback_plan, remaining):
+def validate(
+    obj, sources, history, finish, fallback_plan, remaining, *, require_question=False
+):
     if (
         not isinstance(obj, dict)
         or obj.get("urgency") not in ("emergency", "prompt", "uncertain")
         or obj.get("phase") not in ("ask", "assessment")
     ):
         raise ValueError("invalid interview response")
+    if (
+        require_question
+        and obj["phase"] == "assessment"
+        and obj["urgency"] == "uncertain"
+    ):
+        raise ValueError("ask a focused question about the new information first")
     assessment = finish or obj["phase"] == "assessment" or obj["urgency"] != "uncertain"
     required = ("impression", "basis", "next_step") if assessment else ("impression",)
     for key in ("impression", "basis", "next_step"):

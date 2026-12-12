@@ -16,6 +16,7 @@ from .interview import (
     CHEST_TIMING_QUESTION,
     PAIN_LOCATION_QUESTION,
     QUESTION_COUNT,
+    REVIEW_QUESTION,
     SWALLOW_FLOW_QUESTION,
     THROAT_SITE,
     combines_pain_sites,
@@ -412,11 +413,19 @@ def consult(
             {"patient": v, "summary": "", "followup": "", "phase": "ask"}
             for v in previous
         ]
-    # Count answered prompts, not messages or model decisions. Older clients may send finalize.
-    answered = legacy_replies or sum(bool(t["followup"]) for t in history)
-    finish = answered >= QUESTION_COUNT or any(
-        t.get("phase") in ("assessment", "urgent") for t in history
+    # The last conclusion closes its own budget without discarding the history.
+    boundary = next(
+        (
+            i
+            for i in range(len(history) - 1, -1, -1)
+            if history[i].get("phase") in ("assessment", "urgent")
+        ),
+        -1,
     )
+    cycle = history[boundary + 1 :]
+    reopened = bool(history and not cycle and history[-1].get("phase") == "assessment")
+    answered = legacy_replies or sum(bool(t["followup"]) for t in cycle)
+    finish = answered >= QUESTION_COUNT
     q = norm("；".join([t["patient"] for t in history] + [text]))
     # Never scan assistant questions as if the patient had endorsed their symptoms.
 
@@ -454,7 +463,16 @@ def consult(
             "web": [],
             "web_status": "已跳过检索，优先求助。",
         }
-    matched = [t for t in TOPICS if affirmed(t[0], q)][:2]
+    matched = [t for t in TOPICS if affirmed(t[0], q)]
+    question_history = history
+    if boundary >= 0:
+        focus = norm("；".join([t["patient"] for t in cycle] + [text]))
+        matched.sort(key=lambda t: not affirmed(t[0], focus))
+        earlier = norm("；".join(t["patient"] for t in history[: boundary + 1]))
+        if matched and not affirmed(matched[0][0], earlier):
+            # An answer about an earlier symptom may not apply to the new one.
+            question_history = cycle
+    matched = matched[:2]
     claims, web = [], []
     plans = [(t[1], t[2]) for t in matched] or [(q[:240], "talkingwithyourdoctor")]
     for terms, topic in plans:
@@ -487,7 +505,7 @@ def consult(
                 + (topic if matched else "通用问诊沟通资料")
                 + (" / 已读取" if ref else " / 未获得可用页面"),
             )
-    phase, summary, plan = local(matched, history, text, finish)
+    phase, summary, plan = local(matched, history, text, finish, question_history)
     current = norm(text)
     current_swallow_chest = chest_triage(current)[1]
     uncertain_location = (combines_pain_sites(current) and current_swallow_chest) or (
@@ -561,6 +579,8 @@ def consult(
             plan.insert(0, SWALLOW_FLOW_QUESTION)
         if not priority_question and swallowing_warning:
             summary += "\n\n吞咽时若觉得食物卡住、越来越难下咽，请尽快看消化科；若水或口水也咽不下，请立即急诊。"
+    if reopened and not finish and not plan:
+        plan = [REVIEW_QUESTION]
     plan = plan[: QUESTION_COUNT - answered] if not finish else []
     if not plan:
         phase, finish = "assessment", True
@@ -608,6 +628,7 @@ def consult(
                 stop,
                 history=history,
                 finish=finish,
+                reopened=reopened,
                 unclear_swallowing=unclear_swallowing,
                 swallow_chest=swallow_chest,
                 **({"call": model} if model else {}),

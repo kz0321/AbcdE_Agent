@@ -145,7 +145,7 @@ class ConsultationTests(unittest.TestCase):
         self.assertEqual(r["followup"], "白天精神好吗？")
         self.assertEqual(r["plan"], ["白天精神好吗？", "最近有换药吗？"])
 
-    def test_five_questions_then_assessment_and_revision(self):
+    def test_each_cycle_has_its_own_five_question_budget(self):
         history = []
         for i, text in enumerate(
             (
@@ -155,18 +155,32 @@ class ConsultationTests(unittest.TestCase):
                 "两三周了",
                 "今天想起还会嗳气",
                 "没什么变化",
-                "今天好多了",
+                "容易口干",
+                "醒来时更明显",
+                "不太确定",
+                "不太确定",
+                "不太确定",
+                "还没试过药",
             )
         ):
             r = self.ask(text, history=history, online=False, finalize=True)
-            if i < 5:
+            step = i % 6
+            if step < 5:
                 self.assertGreaterEqual(len(r["options"]), 3)
                 self.assertEqual(r["followup"], r["plan"][0])
-                self.assertLessEqual(len(r["plan"]), 5 - i)
-                self.assertEqual((r["phase"], r["followup_number"]), ("ask", i + 1))
-                self.assertNotIn(r["followup"], [t["followup"] for t in history])
+                self.assertLessEqual(len(r["plan"]), 5 - step)
+                self.assertEqual((r["phase"], r["followup_number"]), ("ask", step + 1))
+                self.assertNotIn(
+                    r["followup"], [t["followup"] for t in history[i - step :]]
+                )
                 self.assertNotIn("方药建议", r["summary"])
-                self.assertNotIn("饭后或躺下", r["followup"])
+                if i == 0:
+                    self.assertNotIn("饭后或躺下", r["followup"])
+                if i == 6:
+                    self.assertEqual(r["followup"], "口干在什么时候更明显？")
+                    query = self.lib.search.call_args.kwargs["dense_query"]
+                    self.assertIn("饭后反酸", query)
+                    self.assertIn("容易口干", query)
             else:
                 self.assertEqual((r["phase"], r["followup"]), ("assessment", ""))
                 self.assertIn("方药建议", r["summary"])
@@ -178,6 +192,51 @@ class ConsultationTests(unittest.TestCase):
                     phase=r["phase"],
                 )
             )
+
+    def test_reopening_with_prior_context_rejects_an_immediate_routine_assessment(self):
+        history = [
+            {
+                "patient": "两周来很难入睡",
+                "summary": "目前以入睡困难为主。",
+                "followup": "",
+                "phase": "assessment",
+            }
+        ]
+        assessment = {
+            "phase": "assessment",
+            "urgency": "uncertain",
+            "impression": "先留意口干。",
+            "basis": "刚补充了口干。",
+            "principle": "先分清发生时间。",
+            "next_step": "记录口干出现的时间。",
+        }
+        model = Mock(return_value=assessment)
+        r = self.ask(
+            "容易口干", history=history, online=False, personalize=True, model=model
+        )
+        self.assertEqual((r["phase"], r["followup_number"]), ("ask", 1))
+        self.assertEqual(r["followup"], "口干在什么时候更明显？")
+        messages = model.call_args_list[0].args[0]
+        self.assertIn("已回答 0 次追问", messages[0]["content"])
+        self.assertEqual(messages[1]["content"], history[0]["patient"])
+        self.assertEqual(messages[2]["content"], history[0]["summary"])
+        self.assertIn("容易口干", messages[-1]["content"])
+        self.assertEqual(model.call_count, 2)
+
+        history.append({"patient": "容易口干", **r})
+        enough = self.ask(
+            "是早晨醒的时候",
+            history=history,
+            online=False,
+            personalize=True,
+            model=Mock(return_value=assessment.copy()),
+        )
+        self.assertEqual(enough["phase"], "assessment")
+        urgent = self.ask(
+            "现在喘不过气", history=history[:1], model=model, personalize=True
+        )
+        self.assertEqual(urgent["phase"], "urgent")
+        self.assertEqual(model.call_count, 2)
 
     def test_assistant_question_does_not_report_red_flags(self):
         hist = [

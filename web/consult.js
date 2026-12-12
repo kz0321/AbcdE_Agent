@@ -644,7 +644,7 @@ function layout() {
   $("q").placeholder = has
     ? "还想补充什么，可以接着说。"
     : "哪里不舒服？大约从什么时候开始？";
-  $("qlabel").textContent = last?.phase === "assessment" ? "继续补充，更新本次判断" : has ? "回答追问或补充症状" : "描述你的症状";
+  $("qlabel").textContent = last?.phase === "assessment" ? "继续补充，开始新一轮追问" : has ? "回答追问或补充症状" : "描述你的症状";
   $("latest").hidden =
     !has || flow.scrollHeight - flow.clientHeight - flow.scrollTop < 60;
 }

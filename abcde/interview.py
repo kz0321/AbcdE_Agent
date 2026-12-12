@@ -6,6 +6,7 @@ QUESTION_COUNT = 5
 PAIN_LOCATION_QUESTION = "吞咽时疼的位置，你能确定是在喉咙吗？"
 CHEST_TIMING_QUESTION = "不吞咽的时候，胸口也会疼吗？"
 SWALLOW_FLOW_QUESTION = "吞咽食物时，会觉得卡住吗？"
+REVIEW_QUESTION = "这次你最想让我重新看看的是哪一点？"
 THROAT_SITE = r"(?:喉咙|嗓子|咽喉|咽部)"
 CHEST_SITE = r"(?:胸口|胸部|胸骨后|胸前|心口|胸痛)"
 
@@ -71,6 +72,11 @@ GUIDE = {
         "这次头痛从开始到最痛用了多久？",
         "若突然出现从未有过的剧烈头痛或出现肢体无力，立即急诊；反复头痛可记录诱因并预约面诊。",
     ),
+    "drymouth": (
+        "口干症状",
+        "口干在什么时候更明显？",
+        "可以留意口干出现的时间和近期用药。若持续口干，可以把这些线索带去面诊。",
+    ),
 }
 
 
@@ -131,6 +137,8 @@ LOCAL_OPTIONS = {
         "白天很困，注意力明显受影响",
     ),
     SWALLOW_FLOW_QUESTION: ("食物能顺利下咽", "食物往下咽会卡住"),
+    GUIDE["drymouth"][1]: ("醒来时更明显", "白天更明显", "白天和夜里都明显"),
+    REVIEW_QUESTION: ("我有新的不适", "原来的不适有变化", "我想更正之前说的情况"),
     "这几天和刚开始相比，症状有什么变化？": (
         "比刚开始轻了",
         "变化不大",
@@ -169,7 +177,7 @@ def next_questions(history, current, preferred):
     return questions
 
 
-def local(matched, history, current, finish):
+def local(matched, history, current, finish, question_history):
     if not matched:
         if finish:
             return (
@@ -180,7 +188,7 @@ def local(matched, history, current, finish):
         return (
             "ask",
             "我们先从你最有感觉的地方慢慢理清。",
-            next_questions(history, current, "现在最困扰你的是哪一种不舒服？"),
+            next_questions(question_history, current, "现在最困扰你的是哪一种不舒服？"),
         )
     _, terms, topic, _, _ = matched[0]
     label, question, plan = GUIDE.get(
@@ -219,5 +227,5 @@ def local(matched, history, current, finish):
     return (
         "ask",
         why + "我想顺着这点再问一句。",
-        next_questions(history, current, question),
+        next_questions(question_history, current, question),
     )

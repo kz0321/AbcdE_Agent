@@ -24,6 +24,7 @@ def main():
         )
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
+
         def layout():
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             if args.clip_audit:
@@ -277,11 +278,13 @@ def main():
         # Exercise the hard cap independently of the model's early-stop decision.
         plans = []
         sent_questions = []
+        histories = []
 
         def use_local(route):
             body = route.request.post_data_json
             plans.append(body["history"][-1]["plan"] if body["history"] else [])
             sent_questions.append(body["question"])
+            histories.append(body["history"])
             route.fulfill(
                 response=route.fetch(
                     post_data={**body, "personalize": False, "online": False}
@@ -324,10 +327,20 @@ def main():
         expect(turn.locator(".follow")).to_have_count(0)
         expect(turn.locator(".formula-note strong")).to_have_text("方药建议")
         expect(page.locator("#send")).to_be_enabled()
-        q.fill("我还有一点要更正，白天精力其实很好。")
+        q.fill("我还有一点要补充，最近容易口干。")
         page.locator("#send").click()
-        expect(page.locator(".turn").nth(6).locator("h2")).to_have_text(
-            "本次辨证结论与方药建议", timeout=30000
+        reopened = page.locator(".turn").nth(6)
+        expect(reopened.locator(".follow h3")).to_have_text(
+            "请再补充 · 1/5", timeout=30000
+        )
+        expect(reopened.locator(".follow p")).to_contain_text("口干")
+        assert histories[-1][0]["patient"] == "晚上很难入睡。"
+        assert histories[-1][-1]["phase"] == "assessment"
+        page.reload()
+        expect(reopened.locator(".follow h3")).to_have_text("请再补充 · 1/5")
+        reopened.locator(".reply-choices button").first.click()
+        expect(page.locator(".turn").nth(7).locator(".follow h3")).to_have_text(
+            "请再补充 · 2/5", timeout=30000
         )
         # A model may omit citations in a live run. Use a fixed result to check the link.
         page.unroute("**/api/runs", use_local)
