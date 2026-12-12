@@ -16,7 +16,13 @@ class ConsultationTests(unittest.TestCase):
         self.lib.read.return_value = []
         self.completed = [
             {"patient": "不太确定。", "summary": "", "followup": q, "phase": "ask"}
-            for q in ("哪儿不舒服？", "什么时候明显？", "做什么会缓解？")
+            for q in (
+                "哪儿不舒服？",
+                "什么时候明显？",
+                "做什么会缓解？",
+                "近来怎样？",
+                "多久了？",
+            )
         ]
         self.stop = threading.Event()
         self.events = []
@@ -64,9 +70,10 @@ class ConsultationTests(unittest.TestCase):
         self.assertEqual(r["phase"], "ask")
         self.assertTrue(r["followup"])
 
-    def test_legacy_joined_replies_also_complete_after_three(self):
+    def test_legacy_joined_replies_also_complete_after_five(self):
         r = self.ask(
-            "最近反酸\n补充：饭后明显\n补充：两周了\n补充：偶尔嗳气", online=False
+            "最近反酸\n补充：饭后明显\n补充：两周了\n补充：偶尔嗳气\n补充：下午明显\n补充：没有换药",
+            online=False,
         )
         self.assertEqual(r["phase"], "assessment")
         self.assertFalse(r["followup"])
@@ -105,6 +112,7 @@ class ConsultationTests(unittest.TestCase):
                 "patient": "后者",
                 "summary": "偏向睡眠维持困难。",
                 "followup": "醒来能再睡吗？",
+                "options": ["很快再睡着", "很难再睡着", "说不清"],
                 "phase": "ask",
             },
         ]
@@ -115,6 +123,7 @@ class ConsultationTests(unittest.TestCase):
                 ["system", "user", "assistant", "user", "assistant", "user"],
             )
             self.assertIn("半夜醒", messages[2]["content"])
+            self.assertIn("很难再睡着", messages[4]["content"])
             return {
                 "urgency": "uncertain",
                 "phase": "ask",
@@ -123,6 +132,7 @@ class ConsultationTests(unittest.TestCase):
                 "basis": "夜间醒后难以再睡。",
                 "next_step": "记录夜醒和日间影响。",
                 "question": "白天精神好吗？",
+                "options": ["白天精神好", "白天很困"],
             }
 
         r = self.ask("不能", online=False, personalize=True, history=hist, model=model)
@@ -130,13 +140,22 @@ class ConsultationTests(unittest.TestCase):
         self.assertEqual(r["followup_number"], 3)
         self.assertEqual(r["followup"], "白天精神好吗？")
 
-    def test_three_questions_then_assessment_and_revision(self):
+    def test_five_questions_then_assessment_and_revision(self):
         history = []
         for i, text in enumerate(
-            ("饭后反酸", "还有口苦", "直接给结论", "两三周了", "今天想起还会嗳气")
+            (
+                "饭后反酸",
+                "还有口苦",
+                "直接给结论",
+                "两三周了",
+                "今天想起还会嗳气",
+                "没什么变化",
+                "今天好多了",
+            )
         ):
             r = self.ask(text, history=history, online=False, finalize=True)
-            if i < 3:
+            if i < 5:
+                self.assertGreaterEqual(len(r["options"]), 3)
                 self.assertEqual((r["phase"], r["followup_number"]), ("ask", i + 1))
                 self.assertNotIn(r["followup"], [t["followup"] for t in history])
                 self.assertNotIn("方药建议", r["summary"])
@@ -247,8 +266,53 @@ class ConsultationTests(unittest.TestCase):
             "睡不着", extended=True, personalize=True, online=False, model=model
         )
         self.assertNotIn("model_status", r)
-        self.assertEqual(r["phase"], "ask")
-        self.assertTrue(r["followup"])
+        self.assertEqual(r["phase"], "assessment")
+        self.assertFalse(r["followup"])
+        self.assertNotIn("options", r)
+        self.assertIn("方药建议", r["summary"])
+
+    def test_model_cannot_ask_after_fifth_reply(self):
+        def insist(*_):
+            return dict(
+                phase="ask",
+                urgency="uncertain",
+                question="还要问第六次吗？",
+                options=["是", "否"],
+                impression="主诉属于入睡困难。",
+                basis="入睡需要一小时。",
+                principle="辨治从不寐入手。",
+                next_step="先固定起床时间。",
+            )
+
+        r = self.ask(
+            "入睡常要一小时。",
+            history=self.completed,
+            personalize=True,
+            online=False,
+            model=insist,
+        )
+        self.assertEqual(r["phase"], "assessment")
+        self.assertNotIn("options", r)
+        self.assertNotIn("第六次", r["summary"])
+        self.assertFalse(r["followup"])
+
+    def test_invalid_generated_options_fall_back_to_a_matched_pair(self):
+        def invalid(*_):
+            return dict(
+                phase="ask",
+                urgency="uncertain",
+                question="你会口苦吗？",
+                options="是或否",
+                impression="先了解一下睡眠。",
+                basis="你说很难入睡。",
+                principle="辨治从不寐入手。",
+                next_step="先固定起床时间。",
+            )
+
+        r = self.ask("睡不着", personalize=True, online=False, model=invalid)
+        self.assertIn("model_status", r)
+        self.assertIn("睡", r["followup"])
+        self.assertIn("主要是入睡困难", r["options"])
 
     def test_vague_swallowing_symptom_can_be_clarified_or_closed(self):
         case = "饭后反酸，吞咽时有点不适"

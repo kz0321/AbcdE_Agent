@@ -11,7 +11,7 @@ from xml.etree import ElementTree as ET
 import requests
 from bs4 import BeautifulSoup
 
-from .interview import QUESTION_COUNT, local
+from .interview import QUESTION_COUNT, local, local_options
 from .library import norm
 
 # Input aliases, local literature terms, public MedlinePlus topic, TCM interview, next question.
@@ -445,7 +445,11 @@ def consult(
     }
 
     if not finish:
-        result.update(followup_number=answered + 1, followup_total=QUESTION_COUNT)
+        result.update(
+            followup_number=answered + 1,
+            followup_total=QUESTION_COUNT,
+            options=local_options(followup),
+        )
 
     guidance = ""
     if personalize:
@@ -511,7 +515,11 @@ def consult(
                     urgency=obj["urgency"],
                     summary="\n\n".join(parts),
                     followup=obj["question"].strip() if phase == "ask" else "",
+                    options=obj["options"],
                 )
+    if result["phase"] != "ask":
+        for key in ("followup_number", "followup_total", "options"):
+            result.pop(key, None)
     if result["phase"] != "assessment":
         return result
 

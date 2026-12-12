@@ -5,7 +5,7 @@ import sqlite3
 import threading
 import time
 from contextlib import asynccontextmanager
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
@@ -51,6 +51,9 @@ class Exchange(BaseModel):
     patient: str = Field(min_length=1, max_length=1200)
     summary: str = Field(max_length=2400)
     followup: str = Field(max_length=800)
+    options: list[Annotated[str, Field(max_length=60)]] = Field(
+        default_factory=list, max_length=5
+    )
     phase: Literal["ask", "assessment", "urgent"] = "ask"
 
 

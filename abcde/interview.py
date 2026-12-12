@@ -2,7 +2,7 @@
 
 import re
 
-QUESTION_COUNT = 3
+QUESTION_COUNT = 5
 
 # Each entry distinguishes a reported symptom from an established cause.
 GUIDE = {
@@ -64,6 +64,78 @@ GUIDE = {
 }
 
 
+# Responses are patient statements so a selected answer remains meaningful in later turns.
+LOCAL_OPTIONS = {
+    GUIDE["insomnia"][1]: ("主要是入睡困难", "主要是睡着后容易醒", "两种情况都有"),
+    GUIDE["gerd"][1]: (
+        "主要是饭后反酸",
+        "主要是躺下时反酸",
+        "两种时候都有",
+        "没有这种规律",
+    ),
+    GUIDE["constipation"][1]: ("大便干硬", "大便不硬，但很难排出", "两种情况都有过"),
+    GUIDE["tinnitus"][1]: ("听力突然下降了", "听力没有突然下降"),
+    GUIDE["dizzinessandvertigo"][1]: (
+        "感觉周围在转",
+        "主要是站起来眼前发黑",
+        "两种感觉都不像",
+    ),
+    GUIDE["cough"][1]: ("干咳，没有痰", "咳嗽时有痰"),
+    GUIDE["gas"][1]: ("排气后会舒服些", "排气后没有明显变化"),
+    GUIDE["diarrhea"][1]: (
+        "今天有1～2次稀便",
+        "今天有3～5次稀便",
+        "今天有6次或更多稀便",
+    ),
+    GUIDE["nauseaandvomiting"][1]: ("喝水后能留住", "喝下水也会吐出来"),
+    GUIDE["rhinitis"][1]: ("两侧轮流鼻塞", "一直是同一侧鼻塞", "两侧都堵"),
+    GUIDE["headache"][1]: (
+        "突然开始，几秒就最痛",
+        "几分钟内最痛",
+        "慢慢加重，超过一小时",
+    ),
+    "你最早留意到这件事，大约是什么时候？": ("最近两天", "三天到两周", "超过两周"),
+    "这种感觉最早是什么时候出现的？": ("最近两天", "三天到两周", "超过两周"),
+    "发作时，做什么会让你觉得舒服一点？": (
+        "休息后会缓解",
+        "改变姿势后会缓解",
+        "暂时没找到缓解办法",
+    ),
+    "为了缓解这种不适，你最近试过什么药吗？": (
+        "还没试过药",
+        "试过药，有所缓解",
+        "试过药，没有明显变化",
+    ),
+    "这几天，它对你的日常生活影响最大的是哪一点？": (
+        "主要影响吃饭",
+        "主要影响睡眠",
+        "主要影响白天活动",
+        "影响很小",
+    ),
+    "现在最困扰你的是哪一种不舒服？": ("主要是疼痛", "主要是胃肠不适", "主要是睡不好"),
+    "白天的精神或注意力受到了多大影响？": (
+        "白天状态基本正常",
+        "有些疲倦，还能做事",
+        "白天很困，注意力明显受影响",
+    ),
+    "吞咽时主要是喉咙灼涩，还是觉得食物下去时卡住？": (
+        "主要是喉咙灼涩",
+        "食物下去时有卡住感",
+        "两种感觉都有",
+    ),
+    "这几天和刚开始相比，症状有什么变化？": (
+        "比刚开始轻了",
+        "变化不大",
+        "比刚开始重了",
+    ),
+    "这种感觉是一直都有，还是一阵一阵的？": ("一直持续", "间歇发作"),
+}
+
+
+def local_options(question):
+    return [*LOCAL_OPTIONS[question], "说不清"]
+
+
 def next_question(history, current, preferred):
     used = {turn["followup"].strip() for turn in history}
     patient = " ".join([t["patient"] for t in history] + [current])
@@ -71,6 +143,8 @@ def next_question(history, current, preferred):
         return preferred
     candidates = (
         (r"\d+天|[天周月年]了|两周|最近一周", "你最早留意到这件事，大约是什么时候？"),
+        (r"变轻|变重|加重|越来越", "这几天和刚开始相比，症状有什么变化？"),
+        (r"间歇|持续|阵发|一阵一阵", "这种感觉是一直都有，还是一阵一阵的？"),
         (r"缓解|好一些|舒服些", "发作时，做什么会让你觉得舒服一点？"),
         (r"改药|换药|在吃药|用药", "为了缓解这种不适，你最近试过什么药吗？"),
         (

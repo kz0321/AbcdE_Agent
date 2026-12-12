@@ -890,3 +890,28 @@ dialog::backdrop,
 .actions {
   flex-wrap: wrap;
 }
+
+.reply-choices {
+  border: 0;
+  margin: 10px 0 0;
+  padding: 0;
+  min-width: 0;
+}
+.reply-choices legend {
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+.reply-choices button {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper);
+  margin: 3px 6px 3px 0;
+  padding: 5px 12px;
+  color: var(--ink);
+  white-space: normal;
+}
+.reply-choices button:enabled:hover, .reply-choices button:focus-visible {
+  border-color: var(--accent);
+}
+.reply-choices:disabled { opacity: .65; }

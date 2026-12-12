@@ -143,30 +143,42 @@ def main():
         assert not page.locator(".turn").count()
         # Exercise a full interview and a correction after its conclusion.
         assert not page.locator("#finish").count()
-        replies = [
-            "晚上很难入睡。",
-            "白天觉得疲倦。",
-            "晚上躺着有点心烦。",
-            "已经两周了。",
-            "补充一下，我其实没有心烦。",
-        ]
-        for i, reply in enumerate(replies):
-            q.fill(reply)
-            page.locator("#send").click()
+
+        # Exercise the hard cap independently of the model's early-stop decision.
+        def use_local(route):
+            body = route.request.post_data_json
+            route.fulfill(
+                response=route.fetch(
+                    post_data={**body, "personalize": False, "online": False}
+                )
+            )
+
+        page.route("**/api/runs", use_local)
+        q.fill("晚上很难入睡。")
+        page.locator("#send").click()
+        for i in range(5):
             turn = page.locator(".turn").nth(i)
-            if i < 3:
-                expect(turn.locator(".follow h3")).to_have_text(
-                    f"请再补充 · {i + 1}/3", timeout=150000
-                )
-            else:
-                expect(turn.locator("h2")).to_have_text(
-                    "本次辨证结论与方药建议", timeout=150000
-                )
-                expect(turn).to_contain_text("方药建议：")
-                expect(turn.locator(".follow")).to_have_count(0)
-                if i == 4:
-                    expect(turn).not_to_contain_text("方药建议：《金匮要略》")
-            expect(page.locator("#send")).to_be_enabled()
+            expect(turn.locator(".follow h3")).to_have_text(
+                f"请再补充 · {i + 1}/5", timeout=30000
+            )
+            choices = turn.locator(".reply-choices button")
+            assert choices.count() >= 3
+            expect(choices.first).to_be_enabled()
+            answer = choices.first.inner_text()
+            choices.first.click()
+            expect(page.locator(".turn").nth(i + 1).locator(".patient")).to_have_text(
+                answer
+            )
+            expect(choices.first).to_be_disabled()
+        turn = page.locator(".turn").nth(5)
+        expect(turn.locator("h2")).to_have_text("本次辨证结论与方药建议", timeout=30000)
+        expect(turn.locator(".follow")).to_have_count(0)
+        expect(page.locator("#send")).to_be_enabled()
+        q.fill("我还有一点要更正，白天精力其实很好。")
+        page.locator("#send").click()
+        expect(page.locator(".turn").nth(6).locator("h2")).to_have_text(
+            "本次辨证结论与方药建议", timeout=30000
+        )
         assert not errors, errors
         print(
             "PASS: integrated consultations, urgent follow-up, session isolation, search, source disclosure, local import/export, old route removal, desktop/mobile, simulated cancel/error recovery."

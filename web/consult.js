@@ -161,6 +161,7 @@ function count() {
 }
 function lock(v) {
   busy = v;
+  refreshChoices();
   $("send").disabled = v || !ready;
   $("new").disabled = v;
   $("stop").hidden = !v;
@@ -284,6 +285,12 @@ function makeTurn(text, i) {
   );
   return s;
 }
+function refreshChoices() {
+  for (const group of $("history").querySelectorAll(".reply-choices")) {
+    group.disabled = busy || Number(group.dataset.turn) !== session.turns.length - 1;
+  }
+}
+
 function fillTurn(sec, t) {
   const r = t.result,
     u = r.urgency === "urgent";
@@ -302,6 +309,22 @@ function fillTurn(sec, t) {
   if (r.followup) {
     const f = el("div", "", "follow");
     f.append(el("h3", r.followup_number ? `请再补充 · ${r.followup_number}/${r.followup_total}` : "请再补充"), el("p", r.followup));
+    if (r.options?.length) {
+      const group = el("fieldset", "", "reply-choices");
+      group.dataset.turn = session.turns.indexOf(t);
+      group.disabled = busy || session.turns.at(-1) !== t;
+      group.append(el("legend", "点选回答，也可以自己输入"));
+      for (const answer of r.options) {
+        group.append(addButton(answer, () => {
+          if (busy || session.turns.at(-1) !== t) return;
+          const hadDraft = !!$("q").value.trim();
+          if (!insert(answer)) return;
+          if (hadDraft) say("已加入草稿，可编辑后发送。");
+          else $("form").requestSubmit();
+        }));
+      }
+      f.append(group);
+    }
     sec.append(f);
   }
   if (r.model_status) sec.append(el("small", r.model_status));
@@ -488,6 +511,7 @@ $("form").onsubmit = async (e) => {
                 patient: t.text,
                 summary: t.result.summary,
                 followup: t.result.followup || "",
+                options: t.result.options || [],
                 phase: t.result.phase || "ask",
               })),
             }
