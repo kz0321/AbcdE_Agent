@@ -141,27 +141,32 @@ def main():
         page.reload()
         expect(page.locator(".session")).to_have_count(1)
         assert not page.locator(".turn").count()
-        # A patient can finish now without typing a made-up symptom.
-        meta = page.request.get(args.url + "/api/library").json()
-        if meta.get("interview_version") == 2:
-            # Make the first follow-up deterministic. The next request uses live synthesis.
-            def first_local(route):
-                body = route.request.post_data_json
-                assert all(body[k] for k in ("online", "extended", "personalize"))
-                res = route.fetch(
-                    post_data={**body, "online": False, "personalize": False}
-                )
-                route.fulfill(response=res)
-
-            page.route("**/api/runs", first_local, times=1)
-            q.fill("晚上睡不好。")
+        # Exercise a full interview and a correction after its conclusion.
+        assert not page.locator("#finish").count()
+        replies = [
+            "晚上很难入睡。",
+            "白天觉得疲倦。",
+            "晚上躺着有点心烦。",
+            "已经两周了。",
+            "补充一下，我其实没有心烦。",
+        ]
+        for i, reply in enumerate(replies):
+            q.fill(reply)
             page.locator("#send").click()
-            expect(page.locator("#finish")).to_be_visible(timeout=30000)
-            page.locator("#finish").click()
-            expect(page.locator(".turn h2").last).to_have_text(
-                "初步判断与下一步", timeout=150000
-            )
-            expect(page.locator(".turn").last.locator(".follow")).to_have_count(0)
+            turn = page.locator(".turn").nth(i)
+            if i < 3:
+                expect(turn.locator(".follow h3")).to_have_text(
+                    f"请再补充 · {i + 1}/3", timeout=150000
+                )
+            else:
+                expect(turn.locator("h2")).to_have_text(
+                    "本次辨证结论与方药建议", timeout=150000
+                )
+                expect(turn).to_contain_text("方药建议：")
+                expect(turn.locator(".follow")).to_have_count(0)
+                if i == 4:
+                    expect(turn).not_to_contain_text("方药建议：《金匮要略》")
+            expect(page.locator("#send")).to_be_enabled()
         assert not errors, errors
         print(
             "PASS: integrated consultations, urgent follow-up, session isolation, search, source disclosure, local import/export, old route removal, desktop/mobile, simulated cancel/error recovery."

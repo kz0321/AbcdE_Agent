@@ -890,8 +890,3 @@ dialog::backdrop,
 .actions {
   flex-wrap: wrap;
 }
-#finish {
-  font-size: 13px;
-  color: var(--accent);
-  border-color: var(--line);
-}

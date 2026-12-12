@@ -11,7 +11,7 @@ from xml.etree import ElementTree as ET
 import requests
 from bs4 import BeautifulSoup
 
-from .interview import finished, local
+from .interview import QUESTION_COUNT, local
 from .library import norm
 
 # Input aliases, local literature terms, public MedlinePlus topic, TCM interview, next question.
@@ -255,10 +255,27 @@ FORMULAS = (
 )
 
 
+def latest_clue(pattern, patient):
+    # A later explicit correction overrides an earlier report of the same clue.
+    matches = list(re.finditer(pattern, patient))
+    if not matches:
+        return False
+    last = matches[-1]
+    before = patient[max(0, last.start() - 8) : last.start()]
+    after = patient[last.end() : last.end() + 10]
+    if (
+        NEG.search(before)
+        or before.endswith("不是")
+        or re.search(r"不|没|无", last.group())
+    ):
+        return False
+    return not re.match(r"(?:的说法|这个说法|这个描述)?(?:不准确|说错了|不对)", after)
+
+
 def formula_reference(lib, topics, patient):
     for topic, clue, companion, pid, quote, explanation in FORMULAS:
         if topic not in topics or not all(
-            affirmed(x, patient) for x in (clue, companion)
+            latest_clue(x, patient) for x in (clue, companion)
         ):
             continue
         for row in lib.read(pid):
@@ -314,13 +331,19 @@ def consult(
         )
 
     # Evaluate each turn separately before retrieval or any outbound connection.
+    legacy_replies = 0
     if not history and "\n补充：" in text:
         *previous, text = text.split("\n补充：")
+        legacy_replies = len(previous)
         history = [
             {"patient": v, "summary": "", "followup": "", "phase": "ask"}
             for v in previous
         ]
-    finish = finished(history, text, finalize)
+    # Count answered prompts, not messages or model decisions. Older clients may send finalize.
+    answered = legacy_replies or sum(bool(t["followup"]) for t in history)
+    finish = answered >= QUESTION_COUNT or any(
+        t.get("phase") in ("assessment", "urgent") for t in history
+    )
     q = norm(" ".join([t["patient"] for t in history] + [text]))
     # Never scan assistant questions as if the patient had endorsed their symptoms.
 
@@ -397,12 +420,9 @@ def consult(
         and not re.search("吞咽困难|卡住|卡在|咽不下|堵住|咽部灼|喉咙灼", q)
     )
     if swallowing:
-        phase = "ask" if unclear_swallowing and not finish else "assessment"
         summary += "\n\n吞咽时若觉得食物卡住、越来越难下咽，请尽快看消化科；若水或口水也咽不下，请立即急诊。先缓一缓试方，把吞咽不适的原因弄清。"
-        followup = (
-            "吞咽时主要是喉咙灼涩，还是觉得食物下去时卡住？" if phase == "ask" else ""
-        )
-        finish = phase == "assessment"
+        if unclear_swallowing and not finish:
+            followup = "吞咽时主要是喉咙灼涩，还是觉得食物下去时卡住？"
     result = {
         "status": "consult",
         "urgency": "undetermined" if matched else "uncertain",
@@ -424,6 +444,10 @@ def consult(
         ),
     }
 
+    if not finish:
+        result.update(followup_number=answered + 1, followup_total=QUESTION_COUNT)
+
+    guidance = ""
     if personalize:
         from .patient_model import synthesize
 
@@ -454,11 +478,12 @@ def consult(
                     web=[],
                 )
             else:
+                guidance = obj.get("formula_guidance", "").strip()
                 phase = obj["phase"]
                 prefix = "建议尽快面诊。" if obj["urgency"] == "prompt" else ""
                 parts = [obj["impression"]]
-                if phase == "ask":
-                    parts.append(obj["principle"])
+                if phase == "ask" and (obj["urgency"] == "prompt" or swallowing):
+                    parts.append(obj["next_step"])
                 if phase == "assessment":
                     parts.extend(
                         [
@@ -487,15 +512,26 @@ def consult(
                     summary="\n\n".join(parts),
                     followup=obj["question"].strip() if phase == "ask" else "",
                 )
+    if result["phase"] != "assessment":
+        return result
+
+    ref = None
     if (
-        result["phase"] == "assessment"
-        and result["urgency"] in ("uncertain", "undetermined")
+        result["urgency"] in ("uncertain", "undetermined")
         and not swallowing
         and not affirmed(r"黑便|便血|怀孕|妊娠|哺乳|儿童|宝宝|婴儿|孩子|小朋友", q)
     ):
         ref = formula_reference(lib, {t[2] for t in matched}, q)
-        if ref:
-            claim, explanation = ref
-            claims.append(claim)
-            result["summary"] += f"\n\n方义参考：{explanation} [L{len(claims)}]"
+    if ref:
+        claim, explanation = ref
+        claims.append(claim)
+        advice = f"{explanation} [L{len(claims)}]"
+    elif swallowing or result["urgency"] == "prompt":
+        advice = "眼下更要紧的是先查清这些表现的原因。先缓一缓自行试药，面诊时把正在用的药也带上，方便核对。"
+    else:
+        advice = (
+            guidance
+            or "这次谈到的线索还不足以选定具体方剂。若想用中药，可以带上这份记录和现用药清单，让中医师结合舌脉核对证型，再商量用哪一方。"
+        )
+    result["summary"] += f"\n\n方药建议：{advice}"
     return result

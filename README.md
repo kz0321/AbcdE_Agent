@@ -10,7 +10,7 @@ Describe a symptom in everyday Chinese, answer follow-up questions, and inspect 
 
 [Patient-query retrieval comparison](evaluation/symptom-benchmark.md) / [Consultation response](assets/consult-answer.png) / [Mobile layout](assets/consult-mobile.png)
 
-Model-assisted interviews include the earlier questions and replies. The assistant can conclude on the first turn and asks at most two clarifying questions. Patients can request an assessment sooner. The closing answer gives a provisional impression, supporting observations, traditional treatment principles and an actionable next step. When the reported clues match a verified classical passage, the answer also explains the formula in its historical context. Red flags take priority over completing an interview.
+Model-assisted interviews include the earlier questions and replies. Routine interviews ask three follow-up questions, one at a time. After the third reply the assistant gives its assessment and formula guidance. Later details update the assessment in the same conversation. The closing answer gives a provisional impression, supporting observations, traditional treatment principles and an actionable next step. When the reported clues match a verified classical passage, the answer also explains the formula in its historical context. Red flags take priority over completing an interview.
 
 ## Quick start
 

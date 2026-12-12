@@ -2,10 +2,7 @@
 
 import re
 
-MAX_QUESTIONS = 2
-END = re.compile(
-    r"直接.{0,6}(?:判断|诊断|结论)|给.{0,5}(?:初步判断|结论)|不.{0,3}(?:再问|追问)|先说结论|现在.{0,5}(?:判断|结论)"
-)
+QUESTION_COUNT = 3
 
 # Each entry distinguishes a reported symptom from an established cause.
 GUIDE = {
@@ -67,26 +64,38 @@ GUIDE = {
 }
 
 
-def finished(history, text, requested):
-    return (
-        requested
-        or bool(END.search(text))
-        or sum(bool(t["followup"]) for t in history) >= MAX_QUESTIONS
-        or any(t.get("phase") in ("assessment", "urgent") for t in history)
+def next_question(history, current, preferred):
+    used = {turn["followup"].strip() for turn in history}
+    patient = " ".join([t["patient"] for t in history] + [current])
+    if preferred and preferred not in used:
+        return preferred
+    candidates = (
+        (r"\d+天|[天周月年]了|两周|最近一周", "你最早留意到这件事，大约是什么时候？"),
+        (r"缓解|好一些|舒服些", "发作时，做什么会让你觉得舒服一点？"),
+        (r"改药|换药|在吃药|用药", "为了缓解这种不适，你最近试过什么药吗？"),
+        (
+            r"影响.{0,4}(?:工作|睡眠|吃饭)",
+            "这几天，它对你的日常生活影响最大的是哪一点？",
+        ),
     )
+    for known, question in candidates:
+        if question not in used and not re.search(known, patient):
+            return question
+    return next(question for _, question in candidates if question not in used)
 
 
 def local(matched, history, current, finish):
     if not matched:
+        if finish:
+            return (
+                "assessment",
+                "把你前后说的放在一起，目前还分不清具体病因和证型。可以把发作时间和最影响生活的表现记下来，面诊时用来进一步辨别。",
+                "",
+            )
         return (
-            "assessment" if finish or history else "ask",
-            "目前能确定的是你有不适，已有描述还不能把它定位到具体病因。"
-            + (
-                "面诊时先说明最明显的不适、起病时间和近期变化，医生可据此决定检查。"
-                if finish or history
-                else ""
-            ),
-            "" if finish or history else "现在最困扰你的具体感觉是什么？",
+            "ask",
+            "我们先从你最有感觉的地方慢慢理清。",
+            next_question(history, current, "现在最困扰你的是哪一种不舒服？"),
         )
     _, terms, topic, _, _ = matched[0]
     label, question, plan = GUIDE.get(
@@ -109,18 +118,21 @@ def local(matched, history, current, finish):
             label = "以入睡困难为主的不寐表现"
         if label.startswith("以"):
             question = "白天的精神或注意力受到了多大影响？"
+    if topic == "gerd" and re.search("饭后|餐后|躺下|平卧", patient):
+        question = None
+    if topic == "constipation" and re.search("干硬|干结|大便干|又干又硬|便软", patient):
+        question = None
     relevant = next(
         (m.group(0) for m in [re.search(matched[0][0], patient)] if m), None
     )
     why = "你提到了“" + relevant + "”，" if relevant else "根据目前描述，"
-    close = (
-        finish
-        or bool(history)
-        or (topic == "gerd" and re.search("饭后|餐后|躺下|平卧", patient))
-    )
-    if close:
+    if finish:
         summary = why + "目前更符合" + label + "。\n\n" + plan
         if re.search("越来越|明显加重", current):
             summary += " 症状正在加重，建议尽快安排面诊。"
         return "assessment", summary, ""
-    return "ask", why + "我先按" + label + "来理解。", question
+    return (
+        "ask",
+        why + "我先按" + label + "来理解。",
+        next_question(history, current, question),
+    )

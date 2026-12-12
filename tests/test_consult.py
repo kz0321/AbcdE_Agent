@@ -14,6 +14,10 @@ class ConsultationTests(unittest.TestCase):
             {"text": "有人不得眠", "book": "示例医籍", "source": "https://example.org"}
         ]
         self.lib.read.return_value = []
+        self.completed = [
+            {"patient": "不太确定。", "summary": "", "followup": q, "phase": "ask"}
+            for q in ("哪儿不舒服？", "什么时候明显？", "做什么会缓解？")
+        ]
         self.stop = threading.Event()
         self.events = []
 
@@ -57,9 +61,15 @@ class ConsultationTests(unittest.TestCase):
 
     def test_additional_information(self):
         r = self.ask("这几天睡不着\n补充：越来越严重", online=False)
+        self.assertEqual(r["phase"], "ask")
+        self.assertTrue(r["followup"])
+
+    def test_legacy_joined_replies_also_complete_after_three(self):
+        r = self.ask(
+            "最近反酸\n补充：饭后明显\n补充：两周了\n补充：偶尔嗳气", online=False
+        )
         self.assertEqual(r["phase"], "assessment")
-        self.assertEqual(r["followup"], "")
-        self.assertIn("面诊", r["summary"])
+        self.assertFalse(r["followup"])
 
     def test_bad_model_reference_falls_back(self):
         r = self.ask(
@@ -116,18 +126,32 @@ class ConsultationTests(unittest.TestCase):
             }
 
         r = self.ask("不能", online=False, personalize=True, history=hist, model=model)
-        self.assertEqual(r["phase"], "assessment")
-        self.assertEqual(r["followup"], "")
-        self.assertIn("记录夜醒", r["summary"])
+        self.assertEqual(r["phase"], "ask")
+        self.assertEqual(r["followup_number"], 3)
+        self.assertEqual(r["followup"], "白天精神好吗？")
 
-    def test_early_exit_and_poor_evidence(self):
-        for text in ("我总觉得不舒服", "我最近睡不好"):
-            r = self.ask(text, online=False, finalize=True)
-            self.assertEqual(r["phase"], "assessment")
-            self.assertFalse(r["followup"])
-            self.assertTrue(r["summary"])
-        r = self.ask("饭后反酸，躺下更明显", online=False)
-        self.assertEqual(r["phase"], "assessment")
+    def test_three_questions_then_assessment_and_revision(self):
+        history = []
+        for i, text in enumerate(
+            ("饭后反酸", "还有口苦", "直接给结论", "两三周了", "今天想起还会嗳气")
+        ):
+            r = self.ask(text, history=history, online=False, finalize=True)
+            if i < 3:
+                self.assertEqual((r["phase"], r["followup_number"]), ("ask", i + 1))
+                self.assertNotIn(r["followup"], [t["followup"] for t in history])
+                self.assertNotIn("方药建议", r["summary"])
+                self.assertNotIn("饭后或躺下", r["followup"])
+            else:
+                self.assertEqual((r["phase"], r["followup"]), ("assessment", ""))
+                self.assertIn("方药建议", r["summary"])
+            history.append(
+                dict(
+                    patient=text,
+                    summary=r["summary"],
+                    followup=r["followup"],
+                    phase=r["phase"],
+                )
+            )
 
     def test_assistant_question_does_not_report_red_flags(self):
         hist = [
@@ -167,8 +191,8 @@ class ConsultationTests(unittest.TestCase):
             }
 
         r = self.ask("困", history=hist, online=False, personalize=True, model=repeat)
-        self.assertEqual(r["phase"], "assessment")
-        self.assertFalse(r["followup"])
+        self.assertEqual(r["phase"], "ask")
+        self.assertNotEqual(r["followup"], "白天困吗？")
 
     def test_formula_needs_matching_clues_and_verified_passage(self):
         row = {
@@ -181,16 +205,19 @@ class ConsultationTests(unittest.TestCase):
         for patient, expected in [
             ("入睡难，白天乏力，晚上心烦", True),
             ("入睡难，白天乏力，没有心烦", False),
+            ("入睡难，白天乏力，心烦。刚说心烦不准确，其实只是累", False),
+            ("入睡难，白天乏力，心烦。更正一下，没有心烦", False),
             ("入睡难，白天乏力，晚上心烦，还有吞咽困难", False),
         ]:
             with self.subTest(patient=patient):
-                r = self.ask(patient, online=False, finalize=True)
+                r = self.ask(patient, online=False, history=self.completed)
                 self.assertEqual("酸枣仁汤" in r["summary"], expected)
                 if expected:
                     self.assertEqual(r["claims"][-1]["quote"], row["text"])
         self.lib.read.return_value = []
         self.assertNotIn(
-            "酸枣仁汤", self.ask("失眠心烦疲倦", online=False, finalize=True)["summary"]
+            "酸枣仁汤",
+            self.ask("失眠心烦疲倦", online=False, history=self.completed)["summary"],
         )
 
     def test_extended_quote_reaches_model_alongside_core(self):
@@ -220,13 +247,14 @@ class ConsultationTests(unittest.TestCase):
             "睡不着", extended=True, personalize=True, online=False, model=model
         )
         self.assertNotIn("model_status", r)
-        self.assertIn("还需辨别虚实", r["summary"])
+        self.assertEqual(r["phase"], "ask")
+        self.assertTrue(r["followup"])
 
     def test_vague_swallowing_symptom_can_be_clarified_or_closed(self):
         case = "饭后反酸，吞咽时有点不适"
         r = self.ask(case, online=False)
         self.assertIn("食物", r["followup"])
-        r = self.ask(case, online=False, finalize=True)
+        r = self.ask(case, online=False, history=self.completed)
         self.assertEqual(r["phase"], "assessment")
         self.assertIn("急诊", r["summary"])
         self.assertNotIn("方义参考", r["summary"])

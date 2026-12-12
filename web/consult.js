@@ -294,14 +294,14 @@ function fillTurn(sec, t) {
       u
         ? "请优先联系急救"
         : r.phase === "assessment"
-          ? "初步判断与下一步"
+          ? "本次辨证结论与方药建议"
           : "问诊助手",
     ),
     ...r.summary.split(/\n\s*\n/).map((paragraph) => el("p", paragraph)),
   );
   if (r.followup) {
     const f = el("div", "", "follow");
-    f.append(el("h3", "请再补充"), el("p", r.followup));
+    f.append(el("h3", r.followup_number ? `请再补充 · ${r.followup_number}/${r.followup_total}` : "请再补充"), el("p", r.followup));
     sec.append(f);
   }
   if (r.model_status) sec.append(el("small", r.model_status));
@@ -347,20 +347,12 @@ function fillTurn(sec, t) {
   );
   sec.append(bar);
 }
-let interviewV2 = false,
-  requestAssessment = false;
-$("finish").onclick = () => {
-  requestAssessment = true;
-  $("form").requestSubmit();
-  requestAssessment = false;
-};
+let interviewV2 = false;
 function layout() {
   const has = !!session.turns.length;
   const last = session.turns.at(-1)?.result;
-  $("finish").hidden = busy || !interviewV2 || !last?.followup;
-  $("q").required = !(!busy && interviewV2 && last?.followup);
   $("intro").hidden = $("examples").hidden = has || busy;
-  $("qlabel").textContent = has ? "补充本次主诉" : "描述你的症状";
+  $("qlabel").textContent = last?.phase === "assessment" ? "继续补充，更新本次判断" : has ? "回答追问或补充症状" : "描述你的症状";
   $("latest").hidden =
     !has || flow.scrollHeight - flow.clientHeight - flow.scrollTop < 60;
 }
@@ -454,9 +446,7 @@ $("form").onsubmit = async (e) => {
   e.preventDefault();
   if (!ready || busy) return;
   const s = session,
-    text =
-      $("q").value.trim() ||
-      (requestAssessment ? "请根据已有信息给出初步判断。" : "");
+    text = $("q").value.trim();
   if (!text || (!interviewV2 && text.length < 2)) {
     say("请填写你的症状或回答。");
     return;
@@ -494,7 +484,6 @@ $("form").onsubmit = async (e) => {
         mode: "consult",
         ...(interviewV2
           ? {
-              finalize: requestAssessment,
               history: s.turns.map((t) => ({
                 patient: t.text,
                 summary: t.result.summary,
