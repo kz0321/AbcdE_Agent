@@ -136,11 +136,9 @@ def local_options(question):
     return [*LOCAL_OPTIONS[question], "说不清"]
 
 
-def next_question(history, current, preferred):
+def next_questions(history, current, preferred):
     used = {turn["followup"].strip() for turn in history}
     patient = " ".join([t["patient"] for t in history] + [current])
-    if preferred and preferred not in used:
-        return preferred
     candidates = (
         (r"\d+天|[天周月年]了|两周|最近一周", "你最早留意到这件事，大约是什么时候？"),
         (r"变轻|变重|加重|越来越", "这几天和刚开始相比，症状有什么变化？"),
@@ -152,10 +150,15 @@ def next_question(history, current, preferred):
             "这几天，它对你的日常生活影响最大的是哪一点？",
         ),
     )
-    for known, question in candidates:
-        if question not in used and not re.search(known, patient):
-            return question
-    return next(question for _, question in candidates if question not in used)
+    questions = [preferred] if preferred and preferred not in used else []
+    questions.extend(
+        question
+        for known, question in candidates
+        if question not in used and not re.search(known, patient)
+    )
+    if not questions:
+        questions.extend(question for _, question in candidates if question not in used)
+    return questions
 
 
 def local(matched, history, current, finish):
@@ -164,12 +167,12 @@ def local(matched, history, current, finish):
             return (
                 "assessment",
                 "把你前后说的放在一起，目前还分不清具体病因和证型。可以把发作时间和最影响生活的表现记下来，面诊时用来进一步辨别。",
-                "",
+                [],
             )
         return (
             "ask",
             "我们先从你最有感觉的地方慢慢理清。",
-            next_question(history, current, "现在最困扰你的是哪一种不舒服？"),
+            next_questions(history, current, "现在最困扰你的是哪一种不舒服？"),
         )
     _, terms, topic, _, _ = matched[0]
     label, question, plan = GUIDE.get(
@@ -204,9 +207,9 @@ def local(matched, history, current, finish):
         summary = why + "目前更符合" + label + "。\n\n" + plan
         if re.search("越来越|明显加重", current):
             summary += " 症状正在加重，建议尽快安排面诊。"
-        return "assessment", summary, ""
+        return "assessment", summary, []
     return (
         "ask",
         why + "我先按" + label + "来理解。",
-        next_question(history, current, question),
+        next_questions(history, current, question),
     )

@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 
 from .agent import research
 from .consult import consult
+from .interview import QUESTION_COUNT
 from .library import ROOT, Library
 
 jobs = {}
@@ -53,6 +54,9 @@ class Exchange(BaseModel):
     followup: str = Field(max_length=800)
     options: list[Annotated[str, Field(max_length=60)]] = Field(
         default_factory=list, max_length=5
+    )
+    plan: list[Annotated[str, Field(max_length=120)]] = Field(
+        default_factory=list, max_length=QUESTION_COUNT
     )
     phase: Literal["ask", "assessment", "urgent"] = "ask"
 

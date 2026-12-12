@@ -138,15 +138,30 @@ def main():
         expect(page.locator("#state")).to_contain_text("已停止")
         expect(q).to_have_value("睡不着")
         page.unroute_all(behavior="wait")
+        q.fill("刷新前的草稿")
         page.reload()
-        expect(page.locator(".session")).to_have_count(1)
+        expect(page.locator(".session")).to_have_count(3)
+        expect(q).to_have_value("刷新前的草稿")
         assert not page.locator(".turn").count()
-        # Exercise a full interview and a correction after its conclusion.
+        page.locator("#navbtn").click()
+        page.locator(".session").filter(has_text="饭后反酸").click()
+        expect(page.locator(".patient")).to_have_text("饭后反酸")
+        page.reload()
+        expect(page.locator(".patient")).to_have_text("饭后反酸")
+        page.locator("#notesbtn").click()
+        page.once("dialog", lambda dialog: dialog.accept())
+        page.locator("#reset").click()
+        page.reload()
+        expect(page.locator(".session")).to_have_count(2)
+        expect(q).to_have_value("刷新前的草稿")
         assert not page.locator("#finish").count()
 
         # Exercise the hard cap independently of the model's early-stop decision.
+        plans = []
+
         def use_local(route):
             body = route.request.post_data_json
+            plans.append(body["history"][-1]["plan"] if body["history"] else [])
             route.fulfill(
                 response=route.fetch(
                     post_data={**body, "personalize": False, "online": False}
@@ -161,6 +176,14 @@ def main():
             expect(turn.locator(".follow h3")).to_have_text(
                 f"请再补充 · {i + 1}/5", timeout=30000
             )
+            if i == 0:
+                expect(turn.locator(".followup-plan summary")).to_be_visible()
+                page.reload()
+                if not page.locator("#send").is_enabled():
+                    expect(page.locator("#send")).to_be_enabled()
+                expect(turn.locator(".followup-plan summary")).to_be_visible()
+            if i > 0:
+                assert plans[-1]
             choices = turn.locator(".reply-choices button")
             assert choices.count() >= 3
             expect(choices.first).to_be_enabled()

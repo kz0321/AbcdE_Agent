@@ -113,6 +113,7 @@ class ConsultationTests(unittest.TestCase):
                 "summary": "偏向睡眠维持困难。",
                 "followup": "醒来能再睡吗？",
                 "options": ["很快再睡着", "很难再睡着", "说不清"],
+                "plan": ["醒来能再睡吗？", "白天精力受了多大影响？", "最近有换药吗？"],
                 "phase": "ask",
             },
         ]
@@ -124,14 +125,16 @@ class ConsultationTests(unittest.TestCase):
             )
             self.assertIn("半夜醒", messages[2]["content"])
             self.assertIn("很难再睡着", messages[4]["content"])
+            self.assertIn("白天精力受了多大影响", messages[-1]["content"])
+            self.assertNotIn("醒来能再睡吗", messages[-1]["content"])
             return {
                 "urgency": "uncertain",
                 "phase": "ask",
                 "impression": "偏向睡眠维持困难。",
-                "principle": "还要区分虚烦与痰热。",
+                "principle": "",
                 "basis": "夜间醒后难以再睡。",
                 "next_step": "记录夜醒和日间影响。",
-                "question": "白天精神好吗？",
+                "plan": ["白天精神好吗？", "最近有换药吗？"],
                 "options": ["白天精神好", "白天很困"],
             }
 
@@ -139,6 +142,7 @@ class ConsultationTests(unittest.TestCase):
         self.assertEqual(r["phase"], "ask")
         self.assertEqual(r["followup_number"], 3)
         self.assertEqual(r["followup"], "白天精神好吗？")
+        self.assertEqual(r["plan"], ["白天精神好吗？", "最近有换药吗？"])
 
     def test_five_questions_then_assessment_and_revision(self):
         history = []
@@ -156,6 +160,8 @@ class ConsultationTests(unittest.TestCase):
             r = self.ask(text, history=history, online=False, finalize=True)
             if i < 5:
                 self.assertGreaterEqual(len(r["options"]), 3)
+                self.assertEqual(r["followup"], r["plan"][0])
+                self.assertLessEqual(len(r["plan"]), 5 - i)
                 self.assertEqual((r["phase"], r["followup_number"]), ("ask", i + 1))
                 self.assertNotIn(r["followup"], [t["followup"] for t in history])
                 self.assertNotIn("方药建议", r["summary"])
@@ -206,7 +212,7 @@ class ConsultationTests(unittest.TestCase):
                 "principle": "睡不安稳还需分清虚实。",
                 "basis": "你说晚上睡不着。",
                 "next_step": "记录作息。",
-                "question": "白天困吗？",
+                "plan": ["白天困吗？", "多久开始的？"],
             }
 
         r = self.ask("困", history=hist, online=False, personalize=True, model=repeat)
@@ -301,7 +307,7 @@ class ConsultationTests(unittest.TestCase):
             return dict(
                 phase="ask",
                 urgency="uncertain",
-                question="你会口苦吗？",
+                plan=["你会口苦吗？"],
                 options="是或否",
                 impression="先了解一下睡眠。",
                 basis="你说很难入睡。",

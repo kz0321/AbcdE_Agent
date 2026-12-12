@@ -33,14 +33,20 @@ function link(title, url) {
     return el("span", title);
   }
 }
+const sessionPrefix = "abcde.consult.v1.session.";
+const activeKey = "abcde.consult.v1.active";
+const saved = new WeakMap();
 const blank = () => ({
+  id: crypto.randomUUID(),
+  created: Date.now(),
   turns: [],
   draft: "",
   duration: "",
   trigger: "",
 });
-let session = blank(),
-  sessions = [session],
+const stored = restoreSessions();
+let sessions = stored.sessions,
+  session = sessions.find((s) => s.id === stored.active) || sessions[0],
   busy = false,
   active = null,
   ready = false,
@@ -71,6 +77,59 @@ async function api(url, body) {
   if (!r.ok) throw Error("请求未完成（" + r.status + "），请稍后重试。");
   return r.json();
 }
+function storageMessage(message) {
+  $("storage-status").textContent = message;
+}
+
+function restoreSessions() {
+  const sessions = [];
+  let active = null;
+  try {
+    active = localStorage.getItem(activeKey);
+    for (const key of Object.keys(localStorage)) {
+      if (!key.startsWith(sessionPrefix)) continue;
+      const raw = localStorage.getItem(key);
+      try {
+        const s = JSON.parse(raw);
+        if (s?.id !== key.slice(sessionPrefix.length) || !Array.isArray(s.turns)) continue;
+        saved.set(s, raw);
+        sessions.push(s);
+      } catch {
+        // A damaged record should not stop the other sessions from loading.
+        storageMessage("部分会话无法载入。");
+      }
+    }
+  } catch {
+    storageMessage("浏览器存储不可用，本次会话只在当前页面保留。");
+  }
+  sessions.sort((a, b) => b.created - a.created);
+  return { sessions: sessions.length ? sessions : [blank()], active };
+}
+
+function saveSession(s) {
+  try {
+    const key = sessionPrefix + s.id;
+    if (localStorage.getItem(key) !== (saved.get(s) ?? null)) {
+      storageMessage("此会话已在另一个标签页更改。当前改动可先导出。");
+      return;
+    }
+    const raw = JSON.stringify(s);
+    localStorage.setItem(key, raw);
+    saved.set(s, raw);
+    storageMessage("会话保存在此浏览器");
+  } catch {
+    storageMessage("会话暂时无法保存，可先导出。");
+  }
+}
+
+function rememberSelection(s) {
+  try {
+    localStorage.setItem(activeKey, s.id);
+  } catch {
+    storageMessage("浏览器存储不可用，本次会话只在当前页面保留。");
+  }
+}
+
 function list() {
   const filtered = sessions.filter((s) =>
     name(s).includes($("find").value.trim()),
@@ -152,7 +211,11 @@ narrow.onchange = () => {
 mobile.onchange = closeDrawer;
 $("find").oninput = list;
 function count() {
-  session.draft = $("q").value;
+  const draft = $("q").value;
+  if (draft !== session.draft) {
+    session.draft = draft;
+    saveSession(session);
+  }
   const n = interviewV2
     ? session.draft.length
     : session.turns.reduce((sum, t) => sum + t.text.length + 4, 0) +
@@ -171,6 +234,7 @@ function lock(v) {
   list();
 }
 function insert(text) {
+  if (busy) return false;
   let t = $("q"),
     next = (t.value.trim() ? t.value.trim() + "\n" : "") + text;
   if (next.length > 1200) {
@@ -183,8 +247,12 @@ function insert(text) {
   t.focus();
   return true;
 }
-$("duration").oninput = (e) => (session.duration = e.target.value);
-$("trigger").oninput = (e) => (session.trigger = e.target.value);
+for (const field of ["duration", "trigger"]) {
+  $(field).oninput = (e) => {
+    session[field] = e.target.value;
+    saveSession(session);
+  };
+}
 $("insert").onclick = () => {
   const parts = [
     session.duration.trim() && "持续时间：" + session.duration.trim(),
@@ -196,6 +264,7 @@ $("insert").onclick = () => {
   }
   if (insert(parts.join("；"))) {
     session.duration = session.trigger = "";
+    saveSession(session);
     $("duration").value = $("trigger").value = "";
     closeDrawer();
     $("q").focus();
@@ -325,6 +394,13 @@ function fillTurn(sec, t) {
       }
       f.append(group);
     }
+    if (r.plan?.length > 1) {
+      const details = el("details", "", "followup-plan");
+      const list = el("ol");
+      list.append(...r.plan.slice(1).map((question) => el("li", question)));
+      details.append(el("summary", "后续拟确认"), list);
+      f.append(details);
+    }
     sec.append(f);
   }
   if (r.model_status) sec.append(el("small", r.model_status));
@@ -379,8 +455,9 @@ function layout() {
   $("latest").hidden =
     !has || flow.scrollHeight - flow.clientHeight - flow.scrollTop < 60;
 }
-function activate(s) {
+function activate(s, focus = true) {
   session = s;
+  rememberSelection(s);
   $("history").replaceChildren();
   s.turns.forEach((t, i) => {
     const sec = makeTurn(t.text, i);
@@ -396,18 +473,27 @@ function activate(s) {
   sidebar();
   layout();
   flow.scrollTop = flow.scrollHeight;
-  $("q").focus();
+  if (focus) $("q").focus();
 }
 $("new").onclick = () => {
   const s = blank();
   sessions.unshift(s);
+  saveSession(s);
   $("find").value = "";
   activate(s);
   closeDrawer();
   $("q").focus();
 };
 $("reset").onclick = () => {
-  if (busy || !confirm("删除当前会话及其本页记录？")) return;
+  if (busy || !confirm("删除当前会话及其浏览器记录？")) return;
+  try {
+    localStorage.removeItem(sessionPrefix + session.id);
+  } catch {
+    if (saved.has(session)) {
+      storageMessage("无法删除浏览器内的会话记录。");
+      return;
+    }
+  }
   sessions = sessions.filter((s) => s !== session);
   if (!sessions.length) sessions = [blank()];
   activate(sessions[0]);
@@ -488,8 +574,8 @@ $("form").onsubmit = async (e) => {
   const sec = makeTurn(text, s.turns.length);
   $("history").append(sec);
   $("events").replaceChildren();
-  $("q").value = "";
   count();
+  $("q").readOnly = true;
   lock(true);
   layout();
   $("live").hidden = false;
@@ -512,6 +598,7 @@ $("form").onsubmit = async (e) => {
                 summary: t.result.summary,
                 followup: t.result.followup || "",
                 options: t.result.options || [],
+                plan: t.result.plan || [],
                 phase: t.result.phase || "ask",
               })),
             }
@@ -528,6 +615,9 @@ $("form").onsubmit = async (e) => {
       if (j.state === "done") {
         const t = { text, result: j.result, events: j.events };
         s.turns.push(t);
+        $("q").value = "";
+        s.draft = "";
+        saveSession(s);
         fillTurn(sec, t);
         say("本轮问诊已完成。");
         if (follow) sec.scrollIntoView({ block: "start" });
@@ -544,12 +634,12 @@ $("form").onsubmit = async (e) => {
     }
   } catch (err) {
     sec.remove();
-    $("q").value = [text, $("q").value].filter(Boolean).join("\n");
     say(err.message);
   } finally {
     active = null;
     flow.removeEventListener("scroll", onscroll);
     $("live").hidden = true;
+    $("q").readOnly = false;
     lock(false);
     count();
     sidebar();
@@ -574,8 +664,5 @@ async function connect() {
   lock(false);
 }
 drawerUI();
-list();
-sidebar();
-tab(false);
-layout();
+activate(session, false);
 connect();

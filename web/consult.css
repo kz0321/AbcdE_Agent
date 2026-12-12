@@ -915,3 +915,16 @@ dialog::backdrop,
   border-color: var(--accent);
 }
 .reply-choices:disabled { opacity: .65; }
+
+.followup-plan {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.followup-plan summary {
+  cursor: pointer;
+}
+.followup-plan ol {
+  margin: 6px 0 0;
+  padding-left: 1.4em;
+}

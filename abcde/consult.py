@@ -409,7 +409,7 @@ def consult(
                 + (topic if matched else "通用问诊沟通资料")
                 + (" / 已读取" if ref else " / 未获得可用页面"),
             )
-    phase, summary, followup = local(matched, history, text, finish)
+    phase, summary, plan = local(matched, history, text, finish)
     swallowing = affirmed(
         r"吞咽(?:时)?(?:有点|有些|明显)?(?:困难|不适|疼痛)|咽东西.{0,4}(?:卡|痛)|食物.{0,5}卡",
         q,
@@ -422,7 +422,11 @@ def consult(
     if swallowing:
         summary += "\n\n吞咽时若觉得食物卡住、越来越难下咽，请尽快看消化科；若水或口水也咽不下，请立即急诊。先缓一缓试方，把吞咽不适的原因弄清。"
         if unclear_swallowing and not finish:
-            followup = "吞咽时主要是喉咙灼涩，还是觉得食物下去时卡住？"
+            plan.insert(0, "吞咽时主要是喉咙灼涩，还是觉得食物下去时卡住？")
+    plan = plan[: QUESTION_COUNT - answered] if not finish else []
+    if not plan:
+        phase, finish = "assessment", True
+    followup = plan[0] if plan else ""
     result = {
         "status": "consult",
         "urgency": "undetermined" if matched else "uncertain",
@@ -449,6 +453,7 @@ def consult(
             followup_number=answered + 1,
             followup_total=QUESTION_COUNT,
             options=local_options(followup),
+            plan=plan,
         )
 
     guidance = ""
@@ -516,9 +521,10 @@ def consult(
                     summary="\n\n".join(parts),
                     followup=obj["question"].strip() if phase == "ask" else "",
                     options=obj["options"],
+                    plan=obj["plan"],
                 )
     if result["phase"] != "ask":
-        for key in ("followup_number", "followup_total", "options"):
+        for key in ("followup_number", "followup_total", "options", "plan"):
             result.pop(key, None)
     if result["phase"] != "assessment":
         return result
