@@ -10,12 +10,6 @@ Describe a symptom in everyday Chinese, answer follow-up questions, and inspect 
 
 ![AbcdE home page with the Start Consultation button](assets/welcome.png)
 
-**💬 Today's consultation**
-
-![Today's consultation workspace with the symptom input and suggested prompts](assets/consult.png)
-
-[Patient-query retrieval comparison](evaluation/symptom-benchmark.md) / [Consultation response](assets/consult-answer.png) / [Mobile layout](assets/consult-mobile.png)
-
 Model-assisted interviews include the earlier questions and replies. The model plans its remaining questions from the initial complaint and revises the plan after each answer. Each follow-up has clickable replies and accepts free text. The model can give an assessment as soon as the available details support one. The server enforces a maximum of five follow-ups. Later details update the assessment in the same conversation. The closing answer gives a provisional impression, supporting observations, traditional treatment principles and an actionable next step. When the reported clues match a verified classical passage, the answer also explains the formula in its historical context. Red flags take priority over completing an interview.
 
 <a name="quick-start"></a>
@@ -42,6 +36,12 @@ python -m abcde
 ```
 
 Open the **[AbcdE home page](http://127.0.0.1:8788/)** and select **开始问诊**, or visit the [consultation workspace](http://127.0.0.1:8788/consult/) directly. First launch builds an index from the published data. Set `ABCDE_HOME` to choose a cache drive; use `--port` to change the service port. The default model is `deepseek-flash`; `DEEPSEEK_MODEL` overrides it. Indexing and core retrieval run locally. A research request sends the question and retrieved passages to DeepSeek. Keep the service on loopback. The backend records tool names and outcomes, never hidden reasoning. Recent runs are held in server process memory. The browser saves conversations locally and supports cancellation.
+
+**💬 Today's consultation**
+
+![Today's consultation workspace with the symptom input and suggested prompts](assets/consult.png)
+
+[Patient-query retrieval comparison](evaluation/symptom-benchmark.md) / [Consultation response](assets/consult-answer.png) / [Mobile layout](assets/consult-mobile.png)
 
 ## 📚 Corpus
 

@@ -9,12 +9,6 @@
 
 ![AbcdE 封面，含「开始问诊」按钮](assets/welcome.png)
 
-**💬 今日问诊**
-
-![今日问诊工作台，含症状输入框和常见主诉](assets/consult.png)
-
-[患者口语检索实验](evaluation/symptom-benchmark.md) / [问诊回答界面](assets/consult-answer.png) / [手机界面](assets/consult-mobile.png)
-
 模型问诊会读取当前会话中患者和助手的完整问答，能够结合上一轮问题理解“前者”“没有”等简短回答。首轮按主诉安排剩余追问，后续根据新信息删减、调整顺序。每轮可直接点选与问题对应的回答，也可自己输入。信息足够时模型直接给出辨证结论与方药建议；最多追问五次，第五次答完由服务端强制收束。之后可以继续补充，更新同一份判断。结论区分症状层面的判断、可能病因与证型倾向；证据不足时会说明尚待区分的具体问题。回答解释治法；线索匹配且能逐字核对出处时，补充经典方义和适用条件。急症信号优先分流。模型服务不可用时，改用有限的本地症状规则。
 
 ## 🚀 本地运行
@@ -36,6 +30,12 @@ python -m abcde
 首次启动会从固定版本的 ModelScope 镜像下载并逐文件校验 [BAAI/bge-small-zh-v1.5](https://huggingface.co/BAAI/bge-small-zh-v1.5) 并在本地为 8,455 段古籍编码，CPU 上需数分钟。已有完整模型可在启动前设置 `$env:ABCDE_BGE_MODEL_DIR = 'D:\models\bge-small-zh-v1.5'`。也可从 [ModelScope 镜像](https://modelscope.cn/models/AI-ModelScope/bge-small-zh-v1.5) 获取相同权重与分词文件。索引缓存在 `ABCDE_HOME` 中；设置本地模型路径后，复用缓存和查询都可离线运行。模型缺失或权重校验失败时会报错。
 
 打开 [AbcdE 首页](http://127.0.0.1:8788/)并点击「开始问诊」，也可以直达[问诊工作台](http://127.0.0.1:8788/consult/)。日常问诊默认结合本地馆藏、扩展索引、联网资料与模型分析。模型合成需要有效密钥，当前会话主诉及相关引用将提交给 DeepSeek。密钥通过环境变量传入，项目不会自动加载 `.env`。默认模型为 `deepseek-flash`，可用 `DEEPSEEK_MODEL` 修改。缓存位置由 `ABCDE_HOME` 指定。
+
+**💬 今日问诊**
+
+![今日问诊工作台，含症状输入框和常见主诉](assets/consult.png)
+
+[患者口语检索实验](evaluation/symptom-benchmark.md) / [问诊回答界面](assets/consult-answer.png) / [手机界面](assets/consult-mobile.png)
 
 ## 📚 数据
 
