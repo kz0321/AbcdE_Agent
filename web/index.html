@@ -79,7 +79,7 @@
             <div class="column">
               <section id="intro">
                 <div class="hero">
-                  <div class="hero-stage" id="hero-motion">
+                  <div class="hero-stage">
                     <img
                       src="/consultation-herbs.webp"
                       alt=""
@@ -96,9 +96,6 @@
                       height="1024"
                       class="hero-characters"
                     />
-                    <button type="button" id="motion-toggle" aria-controls="hero-motion" aria-label="暂停海报动效" aria-pressed="false">
-                      <span aria-hidden="true"></span>
-                    </button>
                   </div>
                   <div class="hero-copy">
                     <h1>今日问诊</h1>
@@ -126,6 +123,23 @@
             <div class="column">
               <button id="latest" hidden>↓ 最新消息</button>
               <p id="state" aria-live="polite" role="status"></p>
+              <section id="examples" aria-labelledby="starter-title">
+                <h2 id="starter-title">常见主诉</h2>
+                <div class="starters">
+                  <button type="button" data-example="最近总是躺下很久才睡着，白天很困。">
+                    <svg aria-hidden="true" class="ic"><use href="/icons.svg#moon" /></svg>
+                    晚上睡不着
+                  </button>
+                  <button type="button" data-example="最近晚饭后总有酸水往嘴里冒，躺下更明显。">
+                    <svg aria-hidden="true" class="ic"><use href="/icons.svg#cup" /></svg>
+                    饭后反酸
+                  </button>
+                  <button type="button" data-example="这几天排便困难，大便又干又硬。">
+                    <svg aria-hidden="true" class="ic"><use href="/icons.svg#wave" /></svg>
+                    排便困难
+                  </button>
+                </div>
+              </section>
               <form id="form">
                 <label for="q" id="qlabel">描述你的症状</label
                 ><textarea
@@ -161,23 +175,6 @@
                   </button>
                 </div>
               </form>
-              <section id="examples" aria-labelledby="starter-title">
-                <h2 id="starter-title">常见主诉</h2>
-                <div class="starters">
-                  <button type="button" data-example="最近总是躺下很久才睡着，白天很困。">
-                    <svg aria-hidden="true" class="ic"><use href="/icons.svg#moon" /></svg>
-                    晚上睡不着
-                  </button>
-                  <button type="button" data-example="最近晚饭后总有酸水往嘴里冒，躺下更明显。">
-                    <svg aria-hidden="true" class="ic"><use href="/icons.svg#cup" /></svg>
-                    饭后反酸
-                  </button>
-                  <button type="button" data-example="这几天排便困难，大便又干又硬。">
-                    <svg aria-hidden="true" class="ic"><use href="/icons.svg#wave" /></svg>
-                    排便困难
-                  </button>
-                </div>
-              </section>
               <footer>
                 <svg aria-hidden="true" class="ic">
                   <use href="/icons.svg#pulse" />

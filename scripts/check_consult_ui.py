@@ -56,23 +56,25 @@ def main():
         expect(page.locator(".hero-photo")).to_have_attribute(
             "src", "/consultation-herbs.webp"
         )
-        assert (
-            page.locator("#form").bounding_box()["y"]
-            < page.locator("#examples").bounding_box()["y"]
-        )
+
+        def welcome_layout():
+            hero = page.locator(".hero-copy").bounding_box()
+            composer = page.locator("#form").bounding_box()
+            starters = page.locator("#examples").bounding_box()
+            assert hero["y"] + hero["height"] + 24 <= starters["y"]
+            assert starters["y"] + starters["height"] <= composer["y"]
+            assert composer["y"] + composer["height"] <= page.viewport_size["height"]
+
+        welcome_layout()
         page.locator(".hero-characters").evaluate("(image) => image.decode()")
-        motion = page.locator("#motion-toggle")
-        motion.click()
-        expect(motion).to_have_attribute("aria-pressed", "true")
+        expect(page.locator("#motion-toggle")).to_have_count(0)
         assert (
             page.locator(".hero-photo").evaluate(
-                "(image) => getComputedStyle(image).animationPlayState"
+                "(image) => getComputedStyle(image).animationIterationCount"
             )
-            == "paused"
+            == "infinite"
         )
-        motion.click()
         page.emulate_media(reduced_motion="reduce")
-        expect(motion).to_be_hidden()
         assert (
             page.locator(".hero-characters").evaluate(
                 "(image) => getComputedStyle(image).animationName"
@@ -135,6 +137,7 @@ def main():
         page.locator("#navbtn").click()
         page.locator("#new").click()
         layout()
+        welcome_layout()
         snap("consult-mobile")
         page.locator("#notesbtn").click()
         expect(page.locator("#notes")).to_be_visible()
@@ -200,10 +203,12 @@ def main():
 
         # Exercise the hard cap independently of the model's early-stop decision.
         plans = []
+        sent_questions = []
 
         def use_local(route):
             body = route.request.post_data_json
             plans.append(body["history"][-1]["plan"] if body["history"] else [])
+            sent_questions.append(body["question"])
             route.fulfill(
                 response=route.fetch(
                     post_data={**body, "personalize": False, "online": False}
@@ -230,11 +235,17 @@ def main():
             assert choices.count() >= 3
             expect(choices.first).to_be_enabled()
             answer = choices.first.inner_text()
+            if i == 1:
+                q.fill("我还留着一段草稿")
+            preserved = q.input_value()
             choices.first.click()
             expect(page.locator(".turn").nth(i + 1).locator(".patient")).to_have_text(
                 answer
             )
             expect(choices.first).to_be_disabled()
+            expect(page.locator("#send")).to_be_enabled()
+            assert sent_questions[-1] == answer
+            expect(q).to_have_value(preserved)
         turn = page.locator(".turn").nth(5)
         expect(turn.locator("h2")).to_have_text("本次辨证结论与方药建议", timeout=30000)
         expect(turn.locator(".follow")).to_have_count(0)

@@ -354,13 +354,6 @@ function sidebar() {
   $("export").disabled = busy || !t.length;
   list();
 }
-$("motion-toggle").onclick = () => {
-  const button = $("motion-toggle");
-  const stage = $("hero-motion");
-  const paused = stage.toggleAttribute("data-paused");
-  button.setAttribute("aria-pressed", String(paused));
-};
-
 function makeTurn(text, i) {
   const s = el("section", "", "turn");
   s.tabIndex = -1;
@@ -481,10 +474,7 @@ function fillTurn(sec, t) {
       for (const answer of r.options) {
         group.append(addButton(answer, () => {
           if (busy || session.turns.at(-1) !== t) return;
-          const hadDraft = !!$("q").value.trim();
-          if (!insert(answer)) return;
-          if (hadDraft) say("已加入草稿，可编辑后发送。");
-          else $("form").requestSubmit();
+          void submitTurn(answer, { keepDraft: true });
         }));
       }
       f.append(group);
@@ -650,11 +640,14 @@ $("stop").onclick = async () => {
     }
   }
 };
-$("form").onsubmit = async (e) => {
+$("form").onsubmit = (e) => {
   e.preventDefault();
+  void submitTurn($("q").value.trim());
+};
+
+async function submitTurn(text, { keepDraft = false } = {}) {
   if (!ready || busy) return;
-  const s = session,
-    text = $("q").value.trim();
+  const s = session;
   if (!text || /^更正第 \d+ 轮的描述[：:]$/.test(text) || (!interviewV2 && text.length < 2)) {
     say("请填写你的症状或回答。");
     return;
@@ -721,8 +714,10 @@ $("form").onsubmit = async (e) => {
       if (j.state === "done") {
         const t = { text, result: j.result, events: j.events };
         s.turns.push(t);
-        $("q").value = "";
-        s.draft = "";
+        if (!keepDraft) {
+          $("q").value = "";
+          s.draft = "";
+        }
         saveSession(s);
         fillTurn(sec, t);
         sec.classList.add("just-answered");
@@ -752,7 +747,8 @@ $("form").onsubmit = async (e) => {
     sidebar();
     layout();
   }
-};
+}
+
 async function connect() {
   lock(false);
   try {
