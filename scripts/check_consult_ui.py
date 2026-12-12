@@ -49,6 +49,12 @@ def main():
                 page.screenshot(path=str(args.screenshot.with_stem(stem)))
 
         layout()
+        expect(page.locator(".hero-photo")).to_be_visible()
+        page.locator(".hero-photo").evaluate("(image) => image.decode()")
+        assert (
+            page.locator("#form").bounding_box()["y"]
+            < page.locator("#examples").bounding_box()["y"]
+        )
         snap("consult")
         page.get_by_role("button", name="晚上睡不着").click()
         page.locator("#duration").fill("两周")
@@ -196,6 +202,7 @@ def main():
         turn = page.locator(".turn").nth(5)
         expect(turn.locator("h2")).to_have_text("本次辨证结论与方药建议", timeout=30000)
         expect(turn.locator(".follow")).to_have_count(0)
+        expect(turn.locator(".formula-note strong")).to_have_text("方药建议")
         expect(page.locator("#send")).to_be_enabled()
         q.fill("我还有一点要更正，白天精力其实很好。")
         page.locator("#send").click()

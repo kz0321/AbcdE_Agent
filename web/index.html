@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="theme-color" content="#f2eadc" />
+    <meta name="theme-color" content="#f8f4eb" />
     <title>AbcdE 中医问诊助手</title>
     <link rel="icon" href="/mark.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/consult.css" />
@@ -79,45 +79,20 @@
             <div class="column">
               <section id="intro">
                 <div class="hero">
+                  <img
+                    src="/consultation-table.webp"
+                    alt=""
+                    width="2172"
+                    height="724"
+                    class="hero-photo"
+                    fetchpriority="high"
+                  />
                   <div class="hero-copy">
-                    <span class="folio"
-                      ><svg aria-hidden="true" class="ic">
-                        <use href="/icons.svg#chat" />
-                      </svg>
-                      中医问诊</span
-                    >
                     <h1>今日问诊</h1>
-                    <p>从最困扰你的一个症状说起。</p>
+                    <p>先说说哪里不舒服，咱们慢慢理清。</p>
                   </div>
-                  <img src="/ginkgo.svg" alt="" class="plant" />
                 </div>
               </section>
-              <div id="examples">
-                <div class="sectionline">
-                  <h2>常见主诉</h2>
-                  <span>选择后可修改</span>
-                </div>
-                <div class="starters">
-                  <button data-example="最近总是躺下很久才睡着，白天很困。">
-                    <span class="tileicon"
-                      ><svg aria-hidden="true" class="ic">
-                        <use href="/icons.svg#moon" /></svg></span
-                    ><small>睡眠</small><b>晚上睡不着</b><i>↗</i></button
-                  ><button
-                    data-example="最近晚饭后总有酸水往嘴里冒，躺下更明显。"
-                  >
-                    <span class="tileicon"
-                      ><svg aria-hidden="true" class="ic">
-                        <use href="/icons.svg#cup" /></svg></span
-                    ><small>脾胃</small><b>饭后反酸</b><i>↗</i></button
-                  ><button data-example="这几天排便困难，大便又干又硬。">
-                    <span class="tileicon"
-                      ><svg aria-hidden="true" class="ic">
-                        <use href="/icons.svg#wave" /></svg></span
-                    ><small>排便</small><b>排便困难</b><i>↗</i>
-                  </button>
-                </div>
-              </div>
               <div id="history" role="log" aria-label="问诊对话"></div>
               <div id="live" hidden>
                 <span class="spinner"></span><b>正在处理主诉</b>
@@ -164,6 +139,23 @@
                   </button>
                 </div>
               </form>
+              <section id="examples" aria-labelledby="starter-title">
+                <h2 id="starter-title">常见主诉</h2>
+                <div class="starters">
+                  <button type="button" data-example="最近总是躺下很久才睡着，白天很困。">
+                    <svg aria-hidden="true" class="ic"><use href="/icons.svg#moon" /></svg>
+                    晚上睡不着
+                  </button>
+                  <button type="button" data-example="最近晚饭后总有酸水往嘴里冒，躺下更明显。">
+                    <svg aria-hidden="true" class="ic"><use href="/icons.svg#cup" /></svg>
+                    饭后反酸
+                  </button>
+                  <button type="button" data-example="这几天排便困难，大便又干又硬。">
+                    <svg aria-hidden="true" class="ic"><use href="/icons.svg#wave" /></svg>
+                    排便困难
+                  </button>
+                </div>
+              </section>
               <footer>
                 <svg aria-hidden="true" class="ic">
                   <use href="/icons.svg#pulse" />
@@ -195,7 +187,6 @@
           </div>
           <div id="notebody">
             <h3>补充线索</h3>
-            <p class="muted">把想起的细节加入下一条消息。</p>
             <label class="field" for="duration"
               >持续时间<input id="duration" placeholder="如：大约两周" /></label
             ><label class="field" for="trigger"

@@ -26,6 +26,7 @@ function link(title, url) {
     if (!["http:", "https:"].includes(u.protocol)) return el("span", title);
     const a = el("a", title + " ↗");
     a.href = u.href;
+    a.title = title;
     a.target = "_blank";
     a.rel = "noopener noreferrer";
     return a;
@@ -342,7 +343,11 @@ function sidebar() {
     $("sourcebody").append(
       el("p", "有可引用的资料时，会在这里列出。", "muted"),
     );
-  for (const v of all.values()) $("sourcebody").append(link(v.title, v.url));
+  for (const v of all.values()) {
+    const entry = el("div", "", "source-entry");
+    entry.append(link(v.title, v.url));
+    $("sourcebody").append(entry);
+  }
   $("export").disabled = busy || !t.length;
   list();
 }
@@ -364,7 +369,8 @@ function fillTurn(sec, t) {
   const r = t.result,
     u = r.urgency === "urgent";
   if (u) sec.classList.add("urgent");
-  sec.append(
+  const answer = el("div", "", "answer");
+  answer.append(
     el(
       "h2",
       u
@@ -373,8 +379,17 @@ function fillTurn(sec, t) {
           ? "本次辨证结论与方药建议"
           : "问诊助手",
     ),
-    ...r.summary.split(/\n\s*\n/).map((paragraph) => el("p", paragraph)),
+    ...r.summary.split(/\n\s*\n/).map((paragraph) => {
+      if (!paragraph.startsWith("方药建议：")) return el("p", paragraph);
+      const advice = el("p", "", "formula-note");
+      advice.append(
+        el("strong", "方药建议"),
+        document.createTextNode(paragraph.slice("方药建议：".length)),
+      );
+      return advice;
+    }),
   );
+  sec.append(answer);
   if (r.followup) {
     const f = el("div", "", "follow");
     f.append(el("h3", r.followup_number ? `请再补充 · ${r.followup_number}/${r.followup_total}` : "请再补充"), el("p", r.followup));
@@ -451,6 +466,9 @@ function layout() {
   const has = !!session.turns.length;
   const last = session.turns.at(-1)?.result;
   $("intro").hidden = $("examples").hidden = has || busy;
+  $("q").placeholder = has
+    ? "还想补充什么，可以接着说。"
+    : "哪里不舒服？大约从什么时候开始？";
   $("qlabel").textContent = last?.phase === "assessment" ? "继续补充，更新本次判断" : has ? "回答追问或补充症状" : "描述你的症状";
   $("latest").hidden =
     !has || flow.scrollHeight - flow.clientHeight - flow.scrollTop < 60;
@@ -619,7 +637,7 @@ $("form").onsubmit = async (e) => {
         s.draft = "";
         saveSession(s);
         fillTurn(sec, t);
-        say("本轮问诊已完成。");
+        say("");
         if (follow) sec.scrollIntoView({ block: "start" });
         break;
       }
