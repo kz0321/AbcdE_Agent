@@ -33,7 +33,7 @@ For optional model synthesis and the research API, set `DEEPSEEK_API_KEY` **in t
 python -m abcde
 ```
 
-Open **[localhost:8788](http://127.0.0.1:8788/)**. First launch builds an index from the published data. Set `ABCDE_HOME` to choose a cache drive; use `--port` to change the service port. The default model is `deepseek-flash`; `DEEPSEEK_MODEL` overrides it. Indexing and core retrieval run locally. A research request sends the question and retrieved passages to DeepSeek. Keep the service on loopback. The backend records tool names and outcomes, never hidden reasoning. Recent runs are held in server process memory. The browser saves conversations locally and supports cancellation.
+Open the **[AbcdE home page](http://127.0.0.1:8788/)** and select **开始问诊**, or visit the [consultation workspace](http://127.0.0.1:8788/consult/) directly. First launch builds an index from the published data. Set `ABCDE_HOME` to choose a cache drive; use `--port` to change the service port. The default model is `deepseek-flash`; `DEEPSEEK_MODEL` overrides it. Indexing and core retrieval run locally. A research request sends the question and retrieved passages to DeepSeek. Keep the service on loopback. The backend records tool names and outcomes, never hidden reasoning. Recent runs are held in server process memory. The browser saves conversations locally and supports cancellation.
 
 ## Corpus
 

@@ -1,7 +1,8 @@
-"""Exercise the patient workspace with synthetic symptoms on a local live server."""
+"""Exercise the cover and patient workspace on a local live server."""
 
 import argparse
 from pathlib import Path
+from urllib.parse import urljoin
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -13,6 +14,9 @@ def main():
     ap.add_argument("--clip-audit", type=Path)
     ap.add_argument("--screenshot", type=Path)
     args = ap.parse_args()
+    args.url = args.url.rstrip("/")
+    home_url = urljoin(args.url, "/")
+    consult_url = urljoin(home_url, "consult/")
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=args.browser)
         page = browser.new_page(
@@ -20,19 +24,6 @@ def main():
         )
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
-        page.goto(args.url)
-        q = page.locator("#q")
-        expect(page.locator("#send")).to_be_enabled(timeout=30000)
-        assert page.request.get(args.url + "/library.html").status == 404
-        assert not page.get_by_text("古籍查证", exact=True).count()
-
-        expect(page.get_by_role("heading", name="今日问诊")).to_be_visible()
-        assert (
-            page.locator("#prefs, #scope, #answer-mode, #webmode, #ai-mode").count()
-            == 0
-        )
-        expect(page.locator("#privacy")).to_contain_text("外部服务")
-
         def layout():
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             if args.clip_audit:
@@ -49,6 +40,33 @@ def main():
                 page.screenshot(
                     path=str(args.screenshot.with_stem(stem)), animations="disabled"
                 )
+
+        page.goto(home_url)
+        start = page.get_by_role("link", name="开始问诊")
+        expect(page.get_by_role("heading", level=1)).to_contain_text("先慢慢说")
+        portrait = page.locator(".portrait img")
+        expect(portrait).to_be_visible()
+        portrait.evaluate("(image) => image.decode()")
+        layout()
+        snap("cover")
+        page.set_viewport_size({"width": 390, "height": 844})
+        layout()
+        expect(start).to_be_in_viewport(ratio=1)
+        snap("cover-mobile")
+        start.click()
+        expect(page).to_have_url(consult_url)
+        page.set_viewport_size({"width": 1366, "height": 820})
+
+        q = page.locator("#q")
+        expect(page.locator("#send")).to_be_enabled(timeout=30000)
+        assert page.request.get(args.url + "/library.html").status == 404
+        assert not page.get_by_text("古籍查证", exact=True).count()
+        expect(page.get_by_role("heading", name="今日问诊")).to_be_visible()
+        assert (
+            page.locator("#prefs, #scope, #answer-mode, #webmode, #ai-mode").count()
+            == 0
+        )
+        expect(page.locator("#privacy")).to_contain_text("外部服务")
 
         layout()
         expect(page.locator(".hero-photo")).to_be_visible()
@@ -123,6 +141,12 @@ def main():
         expect(q).to_have_value("已有草稿\n更正第 1 轮的描述：")
         expect(q).to_be_focused()
         q.fill("仅第一场的草稿")
+        page.get_by_role("link", name="返回 AbcdE 首页").click()
+        expect(page).to_have_url(home_url)
+        page.get_by_role("link", name="进入工作台").click()
+        expect(page).to_have_url(consult_url)
+        expect(q).to_have_value("仅第一场的草稿")
+        expect(page.locator(".turn")).to_have_count(1)
         page.locator("#new").click()
         assert q.input_value() == ""
         assert not page.locator(".turn").count()
@@ -359,7 +383,7 @@ def main():
         expect(page.locator(".session")).to_have_count(1)
         assert not errors, errors
         print(
-            "PASS: integrated consultations, urgent follow-up, session isolation, search, source disclosure, local import/export, old route removal, desktop/mobile, simulated cancel/error recovery."
+            "PASS: cover entry and return, integrated consultations, urgent follow-up, session isolation, search, source disclosure, local import/export, old route removal, desktop/mobile, simulated cancel/error recovery."
         )
         browser.close()
 

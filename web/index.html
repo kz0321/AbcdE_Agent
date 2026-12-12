@@ -3,283 +3,64 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="theme-color" content="#f8f4eb" />
+    <meta name="theme-color" content="#e2eee7" />
+    <meta name="description" content="从你最困扰的症状说起，和 AbcdE 中医问诊助手一起理清线索。" />
     <title>AbcdE 中医问诊助手</title>
     <link rel="icon" href="/mark.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="/consult.css" />
+    <link rel="stylesheet" href="/welcome.css" />
   </head>
   <body>
-    <a class="skip" href="#q">跳到输入框</a
-    ><button id="scrim" hidden aria-label="关闭侧栏"></button>
-    <aside class="rail" id="rail" aria-label="问诊会话">
-      <div class="brand">
-        <img src="/mark.svg" alt="" width="43" height="43" />
-        <div><b>AbcdE</b><small>中医问诊助手</small></div>
+    <header class="site-header">
+      <div class="shell header-inner">
+        <a class="wordmark" href="/" aria-label="AbcdE 首页">
+          <img src="/mark.svg" width="41" height="41" alt="" />
+          <span><b>AbcdE</b><small>中医问诊助手</small></span>
+        </a>
+        <a class="header-entry" href="/consult/">
+          进入工作台
+          <svg class="ic" aria-hidden="true"><use href="/icons.svg#arrow" /></svg>
+        </a>
       </div>
-      <button class="new" id="new">
-        <svg aria-hidden="true" class="ic"><use href="/icons.svg#plus" /></svg>
-        新问诊
-      </button>
-      <label class="filter"
-        ><svg aria-hidden="true" class="ic">
-          <use href="/icons.svg#search" /></svg
-        ><input
-          type="search"
-          id="find"
-          placeholder="搜索问诊会话"
-          aria-label="搜索问诊会话"
-      /></label>
-      <div class="sectitle">
-        <h2>问诊会话</h2>
-        <span id="ns">1</span>
-      </div>
-      <div id="sessions"></div>
-      <div class="railbottom">
-        <div class="account">
-          <span class="avatar"
-            ><svg aria-hidden="true" class="ic">
-              <use href="/icons.svg#lock" /></svg
-          ></span>
-          <div><b>问诊记录</b><small id="storage-status" role="status">会话保存在此浏览器</small></div>
+    </header>
+    <main>
+      <section class="welcome" aria-labelledby="welcome-heading">
+        <div class="shell welcome-inner">
+          <div class="welcome-copy">
+            <h1 id="welcome-heading">身体不舒服，<span>先慢慢说。</span></h1>
+            <p>从最困扰你的症状说起。问诊助手会顺着你的回答了解细节，帮你理清线索和接下来可以做什么。</p>
+            <a class="start" href="/consult/">
+              开始问诊
+              <svg class="ic" aria-hidden="true"><use href="/icons.svg#arrow" /></svg>
+            </a>
+          </div>
+          <div class="portrait">
+            <img
+              src="/welcome-portrait.webp"
+              width="1024"
+              height="1536"
+              alt=""
+              fetchpriority="high"
+            />
+          </div>
         </div>
-      </div>
-    </aside>
-    <div class="app closed">
-      <header>
-        <div>
-          <button class="icon mobile" id="navbtn" aria-label="打开会话列表">
-            <svg aria-hidden="true" class="ic">
-              <use href="/icons.svg#menu" />
-            </svg></button
-          ><span class="crumb"
-            ><svg aria-hidden="true" class="ic">
-              <use href="/icons.svg#chat" />
-            </svg>
-            问诊工作台 <i>/</i></span
-          ><b id="headtitle">新问诊</b>
-        </div>
-        <div>
-          <span id="connection" role="status">连接中</span
-          ><button
-            id="notesbtn"
-            class="icon"
-            aria-label="显示或隐藏问诊手记"
-            aria-controls="notes"
-            aria-expanded="false"
-          >
-            <svg aria-hidden="true" class="ic">
-              <use href="/icons.svg#panel" />
-            </svg>
-          </button>
-        </div>
-      </header>
-      <div class="panes">
-        <section class="work">
-          <main id="flow">
-            <div class="column">
-              <section id="intro">
-                <div class="hero">
-                  <div class="hero-stage">
-                    <img
-                      src="/consultation-bencao.webp"
-                      alt=""
-                      width="2172"
-                      height="724"
-                      class="hero-photo"
-                      fetchpriority="high"
-                    />
-                    <div class="hero-light" aria-hidden="true"></div>
-                    <img
-                      src="/consultation-illustration.webp"
-                      alt=""
-                      width="1536"
-                      height="1024"
-                      class="hero-characters"
-                    />
-                  </div>
-                  <div class="hero-copy">
-                    <h1>今日问诊</h1>
-                    <p>先说说哪里不舒服，咱们慢慢理清。</p>
-                  </div>
-                </div>
-              </section>
-              <div id="history" role="log" aria-label="问诊对话"></div>
-              <div id="live" hidden>
-                <div class="live-heading">
-                  <span class="spinner" aria-hidden="true"></span>
-                  <div>
-                    <span class="live-kicker">本轮进度</span>
-                    <p id="live-status" role="status"></p>
-                  </div>
-                </div>
-                <details id="live-steps" class="worklog" hidden>
-                  <summary>查看已记录的步骤</summary>
-                  <ol id="events" class="event-list"></ol>
-                </details>
-              </div>
-            </div>
-          </main>
-          <div class="dock">
-            <div class="column">
-              <button id="latest" hidden>↓ 最新消息</button>
-              <p id="state" aria-live="polite" role="status"></p>
-              <form id="form">
-                <label for="q" id="qlabel">描述你的症状</label
-                ><textarea
-                  id="q"
-                  rows="2"
-                  maxlength="1200"
-                  required
-                  placeholder="哪里不舒服？大约从什么时候开始？"
-                ></textarea>
-                <div class="actions">
-                  <button
-                    class="icon"
-                    id="attach"
-                    type="button"
-                    title="导入症状笔记"
-                    aria-label="导入症状笔记"
-                  >
-                    <svg aria-hidden="true" class="ic">
-                      <use href="/icons.svg#clip" />
-                    </svg></button
-                  ><input
-                    type="file"
-                    id="file"
-                    accept=".txt,text/plain"
-                    hidden
-                  /><small id="counter">0 / 1,200</small
-                  ><button id="stop" type="button" hidden>停止本轮</button
-                  ><button id="send" class="primary">
-                    发送
-                    <svg aria-hidden="true" class="ic">
-                      <use href="/icons.svg#send" />
-                    </svg>
-                  </button>
-                </div>
-              </form>
-              <section id="examples" aria-labelledby="starter-title">
-                <h2 id="starter-title">常见主诉</h2>
-                <ul class="starters">
-                  <li>
-                    <button type="button" data-example>
-                      <svg aria-hidden="true" class="ic starter-icon"><use href="/icons.svg#moon" /></svg>
-                      <span class="starter-text">晚上翻来覆去睡不着，白天也总觉得困</span>
-                      <span class="starter-arrow" aria-hidden="true">↗</span>
-                    </button>
-                  </li>
-                  <li>
-                    <button type="button" data-example>
-                      <svg aria-hidden="true" class="ic starter-icon"><use href="/icons.svg#cup" /></svg>
-                      <span class="starter-text">最近一吃完晚饭就反酸，躺下后更明显</span>
-                      <span class="starter-arrow" aria-hidden="true">↗</span>
-                    </button>
-                  </li>
-                  <li>
-                    <button type="button" data-example>
-                      <svg aria-hidden="true" class="ic starter-icon"><use href="/icons.svg#wave" /></svg>
-                      <span class="starter-text">这几天排便很费劲，大便又干又硬</span>
-                      <span class="starter-arrow" aria-hidden="true">↗</span>
-                    </button>
-                  </li>
-                </ul>
-              </section>
-              <footer>
-                <svg aria-hidden="true" class="ic">
-                  <use href="/icons.svg#pulse" />
-                </svg>
-                <span id="privacy">生成回复时，可能会将本次对话和相关资料交给外部服务。查询公开资料只使用通用症状词。</span>
-              </footer>
-            </div>
-          </div>
-        </section>
-        <aside id="notes" aria-label="问诊手记" hidden>
-          <div class="notehead">
-            <h2>
-              <svg aria-hidden="true" class="ic">
-                <use href="/icons.svg#file" />
-              </svg>
-              问诊手记
-            </h2>
-            <button class="icon" id="closenotes" aria-label="收起手记">
-              <svg aria-hidden="true" class="ic">
-                <use href="/icons.svg#cross" />
-              </svg>
-            </button>
-          </div>
-          <div class="tabs">
-            <button id="tab-note" aria-pressed="true">症状整理</button
-            ><button id="tab-ref" aria-controls="sourcebody" aria-pressed="false">
-              来源 <span id="nref">0</span>
-            </button>
-            <button id="tab-saved" aria-controls="savedbody" aria-pressed="false">已收录</button>
-          </div>
-          <div id="notebody">
-            <h3>补充线索</h3>
-            <label class="field" for="duration"
-              >持续时间<input id="duration" placeholder="如：大约两周" /></label
-            ><label class="field" for="trigger"
-              >加重或缓解因素<input
-                id="trigger"
-                placeholder="如：饭后更明显" /></label
-            ><button id="insert" class="soft">
-              <svg aria-hidden="true" class="ic">
-                <use href="/icons.svg#plus" />
-              </svg>
-              加入输入框
-            </button>
-            <div class="sectionline outlinehead">
-              <h3>本次送出的信息</h3>
-              <span id="nturn">0 条</span>
-            </div>
-            <ol id="turns"></ol>
-            <p id="no-turn" class="muted">发送后可在这里回看。</p>
-          </div>
-          <div id="sourcebody" hidden></div>
-          <section id="savedbody" aria-labelledby="saved-heading" hidden>
-            <h3 id="saved-heading">已收入手记的会话</h3>
-            <ul id="saved-sessions"></ul>
-            <p id="no-saved" class="muted">可从左侧会话菜单加入手记。</p>
-          </section>
-          <div class="notebottom">
-            <button id="export" class="tool" disabled>
-              <svg aria-hidden="true" class="ic">
-                <use href="/icons.svg#download" />
-              </svg>
-              导出问诊记录</button
-            ><button id="reset" class="tool" disabled>删除当前会话</button>
-          </div>
-        </aside>
-      </div>
-    </div>
-    <div id="session-actions" popover="auto" role="group" aria-label="会话操作">
-      <button id="rename-session" type="button">
-        <svg aria-hidden="true" class="ic"><use href="/icons.svg#edit" /></svg>
-        重命名
-      </button>
-      <button id="save-to-notes" type="button">
-        <svg aria-hidden="true" class="ic"><use href="/icons.svg#book" /></svg>
-        <span>加入问诊手记</span>
-      </button>
-      <button id="delete-session" class="danger-action" type="button">
-        <svg aria-hidden="true" class="ic"><use href="/icons.svg#trash" /></svg>
-        删除会话
-      </button>
-    </div>
-    <dialog id="rename-dialog" aria-labelledby="rename-heading">
-      <form id="rename-form">
-        <h2 id="rename-heading">重命名会话</h2>
-        <label class="field" for="session-title">
-          会话名称
-          <input id="session-title" maxlength="80" required />
-        </label>
-        <p id="rename-error" class="muted" role="status"></p>
-        <div class="dialog-actions">
-          <button id="rename-cancel" type="button">取消</button>
-          <button class="primary" type="submit">保存</button>
-        </div>
-      </form>
-    </dialog>
-    <script src="/consult.js" defer></script>
+      </section>
+      <section class="shell guide" aria-label="问诊流程">
+        <ol class="guide-list">
+          <li>
+            <span class="guide-icon"><svg class="ic" aria-hidden="true"><use href="/icons.svg#chat" /></svg></span>
+            <div><h2>说说哪里不舒服</h2><p>用自己的话描述最明显的感受。</p></div>
+          </li>
+          <li>
+            <span class="guide-icon"><svg class="ic" aria-hidden="true"><use href="/icons.svg#pulse" /></svg></span>
+            <div><h2>跟着线索补充</h2><p>一次聊一个问题，可以点选或自己写。</p></div>
+          </li>
+          <li>
+            <span class="guide-icon"><svg class="ic" aria-hidden="true"><use href="/icons.svg#book" /></svg></span>
+            <div><h2>回看本次问诊</h2><p>把有用的会话收进手记，需要时再打开。</p></div>
+          </li>
+        </ol>
+      </section>
+    </main>
+    <footer class="shell site-footer">问诊内容可用于梳理症状、了解健康资料，具体诊疗请以专业医护人员的评估为准。</footer>
   </body>
 </html>

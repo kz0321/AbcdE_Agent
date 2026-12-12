@@ -29,7 +29,7 @@ python -m abcde
 
 首次启动会从固定版本的 ModelScope 镜像下载并逐文件校验 [BAAI/bge-small-zh-v1.5](https://huggingface.co/BAAI/bge-small-zh-v1.5) 并在本地为 8,455 段古籍编码，CPU 上需数分钟。已有完整模型可在启动前设置 `$env:ABCDE_BGE_MODEL_DIR = 'D:\models\bge-small-zh-v1.5'`。也可从 [ModelScope 镜像](https://modelscope.cn/models/AI-ModelScope/bge-small-zh-v1.5) 获取相同权重与分词文件。索引缓存在 `ABCDE_HOME` 中；设置本地模型路径后，复用缓存和查询都可离线运行。模型缺失或权重校验失败时会报错。
 
-打开 [本地工作台](http://127.0.0.1:8788/)。日常问诊默认结合本地馆藏、扩展索引、联网资料与模型分析。模型合成需要有效密钥，当前会话主诉及相关引用将提交给 DeepSeek。密钥通过环境变量传入，项目不会自动加载 `.env`。默认模型为 `deepseek-flash`，可用 `DEEPSEEK_MODEL` 修改。缓存位置由 `ABCDE_HOME` 指定。
+打开 [AbcdE 首页](http://127.0.0.1:8788/)并点击「开始问诊」，也可以直达[问诊工作台](http://127.0.0.1:8788/consult/)。日常问诊默认结合本地馆藏、扩展索引、联网资料与模型分析。模型合成需要有效密钥，当前会话主诉及相关引用将提交给 DeepSeek。密钥通过环境变量传入，项目不会自动加载 `.env`。默认模型为 `deepseek-flash`，可用 `DEEPSEEK_MODEL` 修改。缓存位置由 `ABCDE_HOME` 指定。
 
 ## 数据
 
