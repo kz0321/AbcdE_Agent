@@ -342,14 +342,15 @@ header > div,
   margin: auto;
 }
 .work:has(#intro:not([hidden])) {
-  grid-template-rows: minmax(min-content, 1fr) auto;
+  grid-template-rows: min-content min-content;
+  align-content: start;
   overflow: auto;
 }
 .work:has(#intro:not([hidden])) #flow {
   overflow: visible;
 }
 #intro {
-  padding-bottom: clamp(24px, 4vh, 42px);
+  padding-bottom: clamp(20px, 3.5vh, 33px);
 }
 .hero {
   margin-top: clamp(24px, 4vh, 46px);
@@ -445,11 +446,9 @@ header > div,
   color: var(--muted);
 }
 #examples {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 7px 13px;
-  margin: 0 0 11px;
+  display: grid;
+  gap: 9px;
+  margin: 16px 0 12px;
 }
 #examples h2 {
   font-size: 13px;
@@ -459,25 +458,28 @@ header > div,
   margin-bottom: 12px;
 }
 .starters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 7px;
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 .starters button {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  min-height: 36px;
+  gap: 10px;
+  max-width: 100%;
+  min-height: 38px;
   border: 1px solid var(--line);
   background: var(--paper);
   color: var(--ink);
-  padding: 4px 12px;
-  border-radius: 16px;
-  font-size: 13px;
+  padding: 6px 13px;
+  border-radius: 999px;
+  text-align: start;
+  font-size: 14px;
 }
-.starters .ic {
-  width: 15px;
-  height: 15px;
+.starter-arrow {
+  flex: none;
   color: var(--leaf);
 }
 .starters button:hover:not(:disabled) {
@@ -490,7 +492,7 @@ header > div,
   padding: 12px 0;
 }
 .work:has(#intro:not([hidden])) .dock {
-  padding-bottom: max(clamp(25px, 8vh, 72px), env(safe-area-inset-bottom));
+  padding-bottom: max(24px, env(safe-area-inset-bottom));
 }
 .work:has(#intro:not([hidden])) .dock .column {
   max-width: 748px;
@@ -1035,34 +1037,16 @@ footer .ic {
   .hero-copy {
     padding-top: 12px;
   }
-  .work:has(#intro:not([hidden])) .dock {
-    padding-bottom: max(clamp(16px, 7vh, 63px), env(safe-area-inset-bottom));
-  }
   .hero h1 {
     font-size: 34px;
   }
   .hero p {
     font-size: 13px;
   }
-  #examples {
-    gap: 5px;
-    margin-bottom: 9px;
-  }
-  #examples h2 {
-    flex-basis: 100%;
-  }
-  .starters {
-    gap: 5px;
-  }
   .starters button {
-    min-height: 38px;
-    gap: 5px;
-    padding-inline: 6px;
-    font-size: 12px;
-  }
-  .starters .ic {
-    width: 13px;
-    height: 13px;
+    gap: 8px;
+    padding-inline: 11px;
+    font-size: 13px;
   }
   #connection {
     font-size: 11px;

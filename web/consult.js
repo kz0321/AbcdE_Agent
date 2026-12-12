@@ -625,7 +625,10 @@ $("q").onkeydown = (e) => {
 };
 document
   .querySelectorAll("[data-example]")
-  .forEach((b) => (b.onclick = () => insert(b.dataset.example)));
+  .forEach((button) => {
+    const example = button.firstElementChild.textContent;
+    button.onclick = () => insert(example);
+  });
 $("stop").onclick = async () => {
   const run = active;
   if (!run) return;

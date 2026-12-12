@@ -123,23 +123,6 @@
             <div class="column">
               <button id="latest" hidden>↓ 最新消息</button>
               <p id="state" aria-live="polite" role="status"></p>
-              <section id="examples" aria-labelledby="starter-title">
-                <h2 id="starter-title">常见主诉</h2>
-                <div class="starters">
-                  <button type="button" data-example="最近总是躺下很久才睡着，白天很困。">
-                    <svg aria-hidden="true" class="ic"><use href="/icons.svg#moon" /></svg>
-                    晚上睡不着
-                  </button>
-                  <button type="button" data-example="最近晚饭后总有酸水往嘴里冒，躺下更明显。">
-                    <svg aria-hidden="true" class="ic"><use href="/icons.svg#cup" /></svg>
-                    饭后反酸
-                  </button>
-                  <button type="button" data-example="这几天排便困难，大便又干又硬。">
-                    <svg aria-hidden="true" class="ic"><use href="/icons.svg#wave" /></svg>
-                    排便困难
-                  </button>
-                </div>
-              </section>
               <form id="form">
                 <label for="q" id="qlabel">描述你的症状</label
                 ><textarea
@@ -175,6 +158,29 @@
                   </button>
                 </div>
               </form>
+              <section id="examples" aria-labelledby="starter-title">
+                <h2 id="starter-title">常见主诉</h2>
+                <ul class="starters">
+                  <li>
+                    <button type="button" data-example>
+                      <span>晚上翻来覆去睡不着，白天也总觉得困</span>
+                      <span class="starter-arrow" aria-hidden="true">↗</span>
+                    </button>
+                  </li>
+                  <li>
+                    <button type="button" data-example>
+                      <span>最近一吃完晚饭就反酸，躺下后更明显</span>
+                      <span class="starter-arrow" aria-hidden="true">↗</span>
+                    </button>
+                  </li>
+                  <li>
+                    <button type="button" data-example>
+                      <span>这几天排便很费劲，大便又干又硬</span>
+                      <span class="starter-arrow" aria-hidden="true">↗</span>
+                    </button>
+                  </li>
+                </ul>
+              </section>
               <footer>
                 <svg aria-hidden="true" class="ic">
                   <use href="/icons.svg#pulse" />

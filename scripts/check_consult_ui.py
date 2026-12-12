@@ -61,9 +61,17 @@ def main():
             hero = page.locator(".hero-copy").bounding_box()
             composer = page.locator("#form").bounding_box()
             starters = page.locator("#examples").bounding_box()
-            assert hero["y"] + hero["height"] + 24 <= starters["y"]
-            assert starters["y"] + starters["height"] <= composer["y"]
+            assert hero["y"] + hero["height"] < composer["y"]
+            assert composer["y"] + composer["height"] < starters["y"]
             assert composer["y"] + composer["height"] <= page.viewport_size["height"]
+            previous_bottom = starters["y"]
+            buttons = page.locator(".starters button")
+            assert buttons.count() == 3
+            for button in buttons.all():
+                bounds = button.bounding_box()
+                assert bounds["y"] >= previous_bottom
+                expect(button.locator(".starter-arrow")).to_have_text("↗")
+                previous_bottom = bounds["y"] + bounds["height"]
 
         welcome_layout()
         page.locator(".hero-characters").evaluate("(image) => image.decode()")
@@ -83,7 +91,11 @@ def main():
         )
         page.emulate_media(reduced_motion="no-preference")
         snap("consult")
-        page.get_by_role("button", name="晚上睡不着").click()
+        example = page.get_by_role(
+            "button", name="晚上翻来覆去睡不着，白天也总觉得困"
+        )
+        example.click()
+        expect(q).to_have_value("晚上翻来覆去睡不着，白天也总觉得困")
         page.locator("#duration").fill("两周")
         page.locator("#insert").click()
         assert "持续时间：两周" in q.input_value()
