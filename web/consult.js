@@ -53,13 +53,15 @@ let sessions = stored.sessions,
   ready = false,
   ime = -1000,
   drawer = "",
-  refs = false,
+  menuTarget = null,
+  menuAnchor = null,
+  renaming = null,
   lastFocus = null;
 const flow = $("flow"),
   mobile = matchMedia("(max-width:720px)"),
   narrow = matchMedia("(max-width:980px)");
 let noteOpen = false;
-const name = (s) => s.turns[0]?.text || "新问诊",
+const name = (s) => s.title || s.turns[0]?.text || "新问诊",
   say = (text) => {
     $("state").textContent = text;
   },
@@ -75,7 +77,7 @@ async function api(url, body) {
         }
       : { cache: "no-store" },
   );
-  if (!r.ok) throw Error("请求未完成（" + r.status + "），请稍后重试。");
+  if (!r.ok) throw Error("这次操作暂未完成，请稍后重试。");
   return r.json();
 }
 function storageMessage(message) {
@@ -112,14 +114,16 @@ function saveSession(s) {
     const key = sessionPrefix + s.id;
     if (localStorage.getItem(key) !== (saved.get(s) ?? null)) {
       storageMessage("此会话已在另一个标签页更改。当前改动可先导出。");
-      return;
+      return false;
     }
     const raw = JSON.stringify(s);
     localStorage.setItem(key, raw);
     saved.set(s, raw);
     storageMessage("会话保存在此浏览器");
+    return true;
   } catch {
     storageMessage("会话暂时无法保存，可先导出。");
+    return false;
   }
 }
 
@@ -131,14 +135,68 @@ function rememberSelection(s) {
   }
 }
 
+function updateSession(s, key, value) {
+  const previous = s[key];
+  s[key] = value;
+  if (saveSession(s)) return true;
+  s[key] = previous;
+  return false;
+}
+
+const sessionActions = $("session-actions");
+function clearActionTarget() {
+  menuAnchor?.setAttribute("aria-expanded", "false");
+  menuAnchor = menuTarget = null;
+}
+function closeActions(restoreFocus = false) {
+  const anchor = menuAnchor;
+  if (sessionActions.matches(":popover-open")) sessionActions.hidePopover();
+  clearActionTarget();
+  if (restoreFocus) anchor?.focus({ preventScroll: true });
+}
+sessionActions.addEventListener("toggle", () => {
+  if (!sessionActions.matches(":popover-open")) clearActionTarget();
+});
+function focusSessionMenu(s) {
+  $("sessions").querySelector(`[data-session="${CSS.escape(s.id)}"] .session-more`)
+    ?.focus({ preventScroll: true });
+}
+function openActions(s, anchor) {
+  const wasOpen = menuAnchor === anchor && sessionActions.matches(":popover-open");
+  closeActions();
+  if (wasOpen || busy) return;
+  menuTarget = s;
+  menuAnchor = anchor;
+  $("save-to-notes").querySelector("span").textContent =
+    s.notedAt ? "从问诊手记移除" : "加入问诊手记";
+  anchor.setAttribute("aria-expanded", "true");
+  sessionActions.showPopover();
+  const anchorBox = anchor.getBoundingClientRect();
+  const menuBox = sessionActions.getBoundingClientRect();
+  const inset = 8;
+  sessionActions.style.left =
+    `${Math.min(innerWidth - menuBox.width - inset, Math.max(inset, anchorBox.right - menuBox.width))}px`;
+  const below = anchorBox.bottom + 4;
+  sessionActions.style.top = `${below + menuBox.height <= innerHeight - inset
+    ? below
+    : Math.max(inset, anchorBox.top - menuBox.height - 4)}px`;
+  $("rename-session").focus({ preventScroll: true });
+}
+$("sessions").addEventListener("scroll", () => closeActions());
+window.addEventListener("resize", () => closeActions());
+
 function list() {
+  closeActions();
+  const query = $("find").value.trim();
   const filtered = sessions.filter((s) =>
-    name(s).includes($("find").value.trim()),
+    name(s).includes(query) || s.turns[0]?.text.includes(query),
   );
   $("sessions").replaceChildren();
   $("ns").textContent = sessions.length;
   for (const s of filtered) {
-    let b = addButton("", () => {
+    const row = el("div", "", "session-row");
+    row.dataset.session = s.id;
+    const b = addButton("", () => {
       if (!busy) {
         activate(s);
         closeDrawer();
@@ -149,11 +207,20 @@ function list() {
     b.disabled = busy;
     b.title = name(s);
     b.append(
-      icon("chat"),
+      icon(s.notedAt ? "book" : "chat"),
       el("span", name(s)),
       el("small", s.turns.length ? s.turns.length + " 轮问诊" : "尚未发送"),
     );
-    $("sessions").append(b);
+    const more = addButton("", () => openActions(s, more));
+    more.className = "icon session-more";
+    more.disabled = busy;
+    more.setAttribute("aria-label", `${name(s)}的会话操作`);
+    more.setAttribute("aria-controls", "session-actions");
+    more.setAttribute("aria-expanded", "false");
+    more.title = "会话操作";
+    more.append(icon("more"));
+    row.append(b, more);
+    $("sessions").append(row);
   }
   if (!filtered.length)
     $("sessions").append(el("p", "没有匹配的会话", "muted"));
@@ -174,6 +241,7 @@ function drawerUI() {
   $("notes").inert = overlay && drawer !== "notes";
 }
 function closeDrawer() {
+  closeActions();
   const old = drawer;
   drawer = "";
   drawerUI();
@@ -203,7 +271,13 @@ $("closenotes").onclick = () => {
 };
 $("scrim").onclick = closeDrawer;
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && drawer) closeDrawer();
+  if (e.key !== "Escape") return;
+  if (sessionActions.matches(":popover-open")) {
+    e.preventDefault();
+    closeActions(true);
+  } else if (drawer && !$("rename-dialog").open) {
+    closeDrawer();
+  }
 });
 narrow.onchange = closeDrawer;
 mobile.onchange = closeDrawer;
@@ -230,6 +304,7 @@ function lock(v) {
   $("stop").disabled = !active;
   $("reset").disabled = v;
   $("export").disabled = v || !session.turns.length;
+  renderSavedSessions();
   list();
 }
 function insert(text) {
@@ -276,7 +351,7 @@ $("file").onchange = async (e) => {
   e.target.value = "";
   if (!f) return;
   if (!/\.txt$/i.test(f.name) || f.size > 64000) {
-    say("请选择小于 64 KB 的 TXT 文本。");
+    say("请选择小于 64 KB 的纯文字文件（.txt）。");
     return;
   }
   try {
@@ -291,11 +366,12 @@ $("file").onchange = async (e) => {
     say("文件读取失败。");
   }
 };
+const collectionLabels = { TCMOC: "补充中医文献", ModelScope: "中医参考资料" };
 function sources(r) {
   return [
     ...(r.claims || []).map((c, i) => ({
       id: "L" + (i + 1),
-      title: `[L${i + 1}] ${c.evidence.collection || "本地文献"} · ${c.evidence.book}`,
+      title: `[L${i + 1}] ${collectionLabels[c.evidence.collection] || c.evidence.collection || "本地文献"} · ${c.evidence.book}`,
       text: c.quote,
       url: c.evidence.source,
     })),
@@ -307,15 +383,34 @@ function sources(r) {
     })),
   ];
 }
-function tab(v) {
-  refs = v;
-  $("notebody").hidden = v;
-  $("sourcebody").hidden = !v;
-  $("tab-note").setAttribute("aria-pressed", String(!v));
-  $("tab-ref").setAttribute("aria-pressed", String(v));
+const noteTabs = { note: "notebody", ref: "sourcebody", saved: "savedbody" };
+function tab(selected) {
+  for (const [key, panel] of Object.entries(noteTabs)) {
+    $(panel).hidden = key !== selected;
+    $(`tab-${key}`).setAttribute("aria-pressed", String(key === selected));
+  }
 }
-$("tab-note").onclick = () => tab(false);
-$("tab-ref").onclick = () => tab(true);
+for (const key of Object.keys(noteTabs)) $(`tab-${key}`).onclick = () => tab(key);
+
+function renderSavedSessions() {
+  const noted = sessions.filter((s) => s.notedAt).sort((a, b) => b.notedAt - a.notedAt);
+  $("no-saved").hidden = !!noted.length;
+  $("saved-sessions").replaceChildren();
+  for (const s of noted) {
+    const entry = el("li");
+    const button = addButton("", () => {
+      if (busy) return;
+      activate(s);
+      closeDrawer();
+      $("q").focus();
+    });
+    button.disabled = busy;
+    button.append(icon("chat"), el("span", name(s)));
+    entry.append(button);
+    $("saved-sessions").append(entry);
+  }
+}
+
 function sidebar() {
   const t = session.turns;
   $("headtitle").textContent = name(session);
@@ -349,6 +444,7 @@ function sidebar() {
     $("sourcebody").append(entry);
   }
   $("export").disabled = busy || !t.length;
+  renderSavedSessions();
   list();
 }
 function makeTurn(text, i) {
@@ -375,16 +471,29 @@ function makeTurn(text, i) {
 
 const stepNames = {
   triage: ["正在确认是否有紧急情况", "检查需要优先处理的症状", "pulse"],
-  search: ["已检索本地中医馆藏", "查阅本地中医馆藏", "book"],
-  extended: ["已检查扩展文献", "检查扩展文献", "book"],
+  search: ["已查阅本地中医资料", "查阅本地中医资料", "book"],
+  extended: ["已查看补充文献", "查看补充文献", "book"],
   web: ["已查询公开健康资料", "查询公开健康资料", "net"],
   model: ["正在整理这次问诊的线索", "整理问诊线索", "file"],
 };
+function stepDetail(event) {
+  const detail = event.detail || "";
+  if (event.tool === "web")
+    return detail.includes("已读取") ? "已读到公开资料。" : "这次暂未读到可用资料。";
+  if (event.tool === "search" || event.tool === "extended") {
+    const count = detail.match(/(\d+)\s*个候选段落/);
+    if (count) return `找到 ${count[1]} 段可能相关的资料。`;
+    if (detail.includes("未安装")) return "补充资料暂不可用。";
+  }
+  return "";
+}
 function stepRow(event) {
   const [, title, glyph] = stepNames[event.tool] || ["", "处理本轮问诊", "dot"];
   const line = el("li");
   const description = el("div", "", "step-description");
-  description.append(el("b", title), el("small", event.detail || ""));
+  description.append(el("b", title));
+  const detail = stepDetail(event);
+  if (detail) description.append(el("small", detail));
   line.append(icon(glyph), description);
   if (Number.isFinite(event.seconds)) {
     const time = el("span", `+${event.seconds.toFixed(1)} s`, "step-time");
@@ -436,7 +545,7 @@ function fillTurn(sec, t) {
     const heading = el("summary", "本轮引用资料");
     heading.prepend(icon("book"));
     heading.append(el("span", String(sourceList.length), "action-count"));
-    disclosure.append(heading, el("p", r.web_status, "source-status"));
+    disclosure.append(heading, el("p", r.web_status?.replaceAll("检索", "查询"), "source-status"));
     for (const v of sourceList) {
       const article = el("article", "", "reference-card");
       article.tabIndex = -1;
@@ -490,7 +599,7 @@ function fillTurn(sec, t) {
     f.append(free);
     sec.append(f);
   }
-  if (r.model_status) sec.append(el("small", r.model_status));
+  if (r.model_status) sec.append(el("small", "暂时无法生成完整答复，以下是本地资料提示。"));
   const activity = el("div", "", "turn-activity");
   if (!u) activity.append(disclosure);
   if (t.events.length) {
@@ -551,7 +660,7 @@ function activate(s, focus = true) {
   $("trigger").value = s.trigger;
   count();
   say("");
-  tab(false);
+  tab("note");
   sidebar();
   layout();
   flow.scrollTop = flow.scrollHeight;
@@ -566,21 +675,99 @@ $("new").onclick = () => {
   closeDrawer();
   $("q").focus();
 };
-$("reset").onclick = () => {
-  if (busy || !confirm("删除当前会话及其浏览器记录？")) return;
+$("rename-session").onclick = () => {
+  const s = menuTarget;
+  closeActions();
+  if (!s || busy) return;
+  renaming = s;
+  const field = $("session-title");
+  field.value = name(s).slice(0, field.maxLength);
+  field.setCustomValidity("");
+  $("rename-error").textContent = "";
+  $("rename-dialog").showModal();
+  field.select();
+};
+$("session-title").oninput = (e) => e.target.setCustomValidity("");
+$("rename-cancel").onclick = () => $("rename-dialog").close();
+$("rename-dialog").addEventListener("close", () => {
+  if (renaming) focusSessionMenu(renaming);
+  renaming = null;
+});
+$("rename-form").onsubmit = (e) => {
+  e.preventDefault();
+  if (!renaming || busy) return;
+  const field = $("session-title");
+  const title = field.value.trim();
+  if (!title) {
+    field.setCustomValidity("请输入会话名称。");
+    field.reportValidity();
+    return;
+  }
+  if (!updateSession(renaming, "title", title)) {
+    $("rename-error").textContent = $("storage-status").textContent;
+    return;
+  }
+  sidebar();
+  $("rename-dialog").close();
+};
+
+$("save-to-notes").onclick = () => {
+  const s = menuTarget;
+  closeActions();
+  if (!s || busy) return;
+  const adding = !s.notedAt;
+  if (!updateSession(s, "notedAt", adding ? Date.now() : null)) {
+    focusSessionMenu(s);
+    return;
+  }
+  sidebar();
+  if (adding) {
+    closeDrawer();
+    $("notesbtn").focus();
+    if (narrow.matches) openDrawer("notes");
+    else {
+      noteOpen = true;
+      drawerUI();
+    }
+    tab("saved");
+    $("tab-saved").focus();
+  } else {
+    focusSessionMenu(s);
+  }
+};
+
+function deleteSession(s) {
+  if (!s || busy || !confirm(`删除「${name(s)}」及其浏览器记录？`)) return;
   try {
-    localStorage.removeItem(sessionPrefix + session.id);
+    const key = sessionPrefix + s.id;
+    if (localStorage.getItem(key) !== (saved.get(s) ?? null)) {
+      storageMessage("此会话已在另一个标签页更改，请刷新后查看。");
+      return;
+    }
+    localStorage.removeItem(key);
   } catch {
-    if (saved.has(session)) {
+    if (saved.has(s)) {
       storageMessage("无法删除浏览器内的会话记录。");
       return;
     }
   }
-  sessions = sessions.filter((s) => s !== session);
+  sessions = sessions.filter((item) => item !== s);
   if (!sessions.length) sessions = [blank()];
-  activate(sessions[0]);
-  closeDrawer();
+  if (s === session) {
+    activate(sessions[0]);
+    closeDrawer();
+  } else {
+    sidebar();
+    $("find").focus();
+  }
+  say("已删除会话。");
+}
+$("delete-session").onclick = () => {
+  const s = menuTarget;
+  closeActions(true);
+  deleteSession(s);
 };
+$("reset").onclick = () => deleteSession(session);
 $("export").onclick = () => {
   const content = session.turns
     .map((t, i) =>
@@ -726,11 +913,11 @@ async function submitTurn(text, { keepDraft = false } = {}) {
         break;
       }
       if (j.state === "failed" || j.state === "cancelled")
-        throw Error(j.error || "本轮已停止，可修改后重试。");
+        throw Error(j.state === "cancelled" ? "本轮已停止，可修改后重试。" : "本轮问诊暂未完成，请稍后重试。");
       const latest = j.events.at(-1);
       const status = j.state === "stopping"
         ? "正在停止本轮问诊"
-        : stepNames[latest?.tool]?.[0] || latest?.detail || "已收到，正在开始本轮问诊";
+        : stepNames[latest?.tool]?.[0] || "已收到，正在开始本轮问诊";
       if ($("live-status").textContent !== status) $("live-status").textContent = status;
       await pause(400);
     }
@@ -757,12 +944,12 @@ async function connect() {
     interviewV2 = s.interview_version === 2;
     ready = true;
     $("connection").classList.add("ok");
-    $("connection").textContent = "本地服务在线";
+    $("connection").textContent = "可以问诊";
     if (!s.configured)
-      $("privacy").textContent = "模型尚未配置，本轮可用本地资料及联网主题检索。";
+      $("privacy").textContent = "暂时只能提供本地和公开资料。查询公开资料只使用通用症状词。";
   } catch (e) {
     say(e.message);
-    $("connection").textContent = "服务未连接";
+    $("connection").textContent = "暂时无法连接";
   }
   lock(false);
 }

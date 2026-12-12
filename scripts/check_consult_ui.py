@@ -31,7 +31,7 @@ def main():
             page.locator("#prefs, #scope, #answer-mode, #webmode, #ai-mode").count()
             == 0
         )
-        expect(page.locator("#privacy")).to_contain_text("DeepSeek")
+        expect(page.locator("#privacy")).to_contain_text("外部服务")
 
         def layout():
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
@@ -109,7 +109,7 @@ def main():
         expect(page.locator(".turn .ref")).to_be_visible(timeout=150000)
         page.locator(".ref summary").click()
         expect(page.locator(".ref a").first).to_be_visible()
-        assert "BGE" in page.locator(".past-trace ol").text_content()
+        assert "查阅本地中医资料" in page.locator(".past-trace ol").text_content()
         page.locator("#tab-ref").click()
         expect(page.locator("#sourcebody a").first).to_be_visible()
         page.locator(".ref summary").click()
@@ -138,8 +138,38 @@ def main():
         expect(page.locator(".ref")).to_be_visible(timeout=150000)
         page.locator(".ref summary").click()
         trace = page.locator(".past-trace ol").text_content()
-        for tool in ("BM25", "TCMOC", "MedlinePlus", "主诉"):
-            assert tool in trace, trace
+        for step in (
+            "查阅本地中医资料",
+            "查看补充文献",
+            "查询公开健康资料",
+            "整理问诊线索",
+        ):
+            assert step in trace, trace
+        for jargon in ("DeepSeek", "BM25", "BGE", "TCMOC", "ModelScope"):
+            assert jargon not in page.locator("body").inner_text()
+
+        sleeping = page.locator(".session-row").filter(has_text="睡不着")
+        sleeping.locator(".session-more").click()
+        expect(page.locator("#session-actions")).to_be_visible()
+        page.locator("#rename-session").click()
+        page.locator("#session-title").fill("睡眠复诊")
+        page.locator("#rename-form button[type='submit']").click()
+        expect(page.locator("#rename-dialog")).to_be_hidden()
+        expect(page.locator("#headtitle")).to_have_text("饭后反酸")
+        sleeping = page.locator(".session-row").filter(has_text="睡眠复诊")
+        sleeping.locator(".session-more").click()
+        page.locator("#save-to-notes").click()
+        expect(page.locator("#saved-sessions button")).to_have_text("睡眠复诊")
+        expect(page.locator("#headtitle")).to_have_text("饭后反酸")
+        page.reload()
+        expect(sleeping).to_have_count(1)
+        expect(page.locator("#notes")).to_be_hidden()
+        page.locator("#notesbtn").click()
+        page.locator("#tab-saved").click()
+        expect(page.locator("#saved-sessions button")).to_have_text("睡眠复诊")
+        page.locator("#saved-sessions button").click()
+        expect(page.locator("#headtitle")).to_have_text("睡眠复诊")
+        expect(q).to_have_value("仅第一场的草稿")
         page.locator("#find").fill("睡")
         expect(page.locator(".session")).to_have_count(1)
         page.locator(".session").click()
@@ -167,7 +197,7 @@ def main():
         )
         q.fill("睡不着")
         page.locator("#send").click()
-        expect(page.locator("#state")).to_contain_text("503")
+        expect(page.locator("#state")).to_have_text("这次操作暂未完成，请稍后重试。")
         expect(q).to_have_value("睡不着")
         page.unroute("**/api/runs")
         stopped = []
@@ -178,7 +208,11 @@ def main():
                 json={
                     "state": "cancelled" if stopped else "running",
                     "events": [
-                        {"tool": "search", "detail": "本地检索", "seconds": 1.0}
+                        {
+                            "tool": "search",
+                            "detail": "核心馆藏 BM25 + 中文 BGE / 3 个候选段落",
+                            "seconds": 1.0,
+                        }
                     ],
                 }
             ),
@@ -190,10 +224,10 @@ def main():
 
         page.route("**/api/runs/ui-cancel/cancel", cancel)
         page.locator("#send").click()
-        expect(page.locator("#live-status")).to_have_text("已检索本地中医馆藏")
+        expect(page.locator("#live-status")).to_have_text("已查阅本地中医资料")
         assert not page.locator("#live-steps").evaluate("(node) => node.open")
         page.locator("#live-steps summary").click()
-        expect(page.locator("#events li")).to_contain_text("本地检索")
+        expect(page.locator("#events li")).to_contain_text("找到 3 段可能相关的资料。")
         page.locator("#stop").click()
         expect(page.locator("#state")).to_contain_text("已停止")
         expect(q).to_have_value("睡不着")
@@ -301,6 +335,28 @@ def main():
         turn.get_by_role("button", name="查看引用 W1").click()
         expect(turn.locator(".reference-card")).to_be_focused()
         expect(turn.locator(".reference-card a")).to_have_text("[W1] 参考资料 ↗")
+        page.locator("#navbtn").click()
+        sleeping = page.locator(".session-row").filter(has_text="睡眠复诊")
+        sleeping.locator(".session-more").click()
+        page.keyboard.press("Escape")
+        expect(page.locator("#session-actions")).to_be_hidden()
+        expect(page.locator("#rail")).to_be_visible()
+        sleeping.locator(".session-more").click()
+        expect(page.locator("#save-to-notes")).to_have_text("从问诊手记移除")
+        page.once("dialog", lambda dialog: dialog.dismiss())
+        page.locator("#delete-session").click()
+        expect(sleeping).to_have_count(1)
+        sleeping.locator(".session-more").click()
+        page.once("dialog", lambda dialog: dialog.accept())
+        page.locator("#delete-session").click()
+        expect(sleeping).to_have_count(0)
+        expect(page.locator("#headtitle")).to_have_text("晚上很难入睡。")
+        page.keyboard.press("Escape")
+        page.locator("#notesbtn").click()
+        page.locator("#tab-saved").click()
+        expect(page.locator("#no-saved")).to_be_visible()
+        page.reload()
+        expect(page.locator(".session")).to_have_count(1)
         assert not errors, errors
         print(
             "PASS: integrated consultations, urgent follow-up, session isolation, search, source disclosure, local import/export, old route removal, desktop/mobile, simulated cancel/error recovery."
