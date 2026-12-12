@@ -227,6 +227,7 @@ function lock(v) {
   busy = v;
   refreshChoices();
   $("send").disabled = v || !ready;
+  for (const button of $("history").querySelectorAll(".correct-turn")) button.disabled = v;
   $("new").disabled = v;
   $("stop").hidden = !v;
   $("stop").disabled = !active;
@@ -296,11 +297,13 @@ $("file").onchange = async (e) => {
 function sources(r) {
   return [
     ...(r.claims || []).map((c, i) => ({
-      title: "[L" + (i + 1) + "] " + (c.evidence.collection || "本地文献") + " · " + c.evidence.book,
+      id: "L" + (i + 1),
+      title: `[L${i + 1}] ${c.evidence.collection || "本地文献"} · ${c.evidence.book}`,
       text: c.quote,
       url: c.evidence.source,
     })),
     ...(r.web || []).map((v, i) => ({
+      id: "W" + (i + 1),
       title: "[W" + (i + 1) + "] " + v.title,
       text: v.excerpt,
       url: v.url,
@@ -327,9 +330,9 @@ function sidebar() {
     li.append(
       addButton(i + 1 + ". " + v.text, () => {
         closeDrawer();
-        document
-          .querySelectorAll(".turn")
-          [i]?.scrollIntoView({ block: "start" });
+        const turn = $("history").children[i];
+        turn?.scrollIntoView({ block: "start" });
+        turn?.focus({ preventScroll: true });
       }),
     );
     $("turns").append(li);
@@ -360,14 +363,74 @@ $("motion-toggle").onclick = () => {
 
 function makeTurn(text, i) {
   const s = el("section", "", "turn");
-  s.append(
-    el("b", i ? "你的补充" : "你的主诉", "turnlabel"),
-    el("p", text, "patient"),
-  );
+  s.tabIndex = -1;
+  const meta = el("div", "", "turn-meta");
+  const correct = addButton("", () => {
+    const prefix = `更正第 ${i + 1} 轮的描述：`;
+    if ($("q").value.trimEnd().endsWith(prefix)) {
+      $("q").focus();
+    } else if (insert(prefix)) {
+      $("q").setSelectionRange($("q").value.length, $("q").value.length);
+      say("请在输入框写下要更正的内容。");
+    }
+  });
+  correct.append(icon("edit"), "更正");
+  correct.className = "correct-turn";
+  correct.setAttribute("aria-label", `更正第 ${i + 1} 轮的描述`);
+  correct.disabled = busy;
+  meta.append(el("b", i ? "你的补充" : "你的主诉", "turnlabel"), correct);
+  s.append(meta, el("p", text, "patient"));
   return s;
 }
+
+const stepNames = {
+  triage: ["正在确认是否有紧急情况", "检查需要优先处理的症状", "pulse"],
+  search: ["已检索本地中医馆藏", "查阅本地中医馆藏", "book"],
+  extended: ["已检查扩展文献", "检查扩展文献", "book"],
+  web: ["已查询公开健康资料", "查询公开健康资料", "net"],
+  model: ["正在整理这次问诊的线索", "整理问诊线索", "file"],
+};
+function stepRow(event) {
+  const [, title, glyph] = stepNames[event.tool] || ["", "处理本轮问诊", "dot"];
+  const line = el("li");
+  const description = el("div", "", "step-description");
+  description.append(el("b", title), el("small", event.detail || ""));
+  line.append(icon(glyph), description);
+  if (Number.isFinite(event.seconds)) {
+    const time = el("span", `+${event.seconds.toFixed(1)} s`, "step-time");
+    time.title = "本轮开始后记录此步骤的时间";
+    line.append(time);
+  }
+  return line;
+}
+
+function referencedParagraph(text, references, disclosure) {
+  const isFormula = text.startsWith("方药建议：");
+  const paragraph = el("p", "", isFormula ? "formula-note" : "");
+  if (isFormula) {
+    paragraph.append(el("strong", "方药建议"));
+    text = text.slice("方药建议：".length);
+  }
+  for (const part of text.split(/(\[[LW]\d+\])/g)) {
+    const source = references.get(part);
+    if (!source) {
+      paragraph.append(part);
+      continue;
+    }
+    const citation = addButton(part.slice(1, -1), () => {
+      disclosure.open = true;
+      source.focus({ preventScroll: true });
+      source.scrollIntoView({ block: "nearest" });
+    });
+    citation.className = "citation";
+    citation.setAttribute("aria-label", `查看引用 ${citation.textContent}`);
+    paragraph.append(citation);
+  }
+  return paragraph;
+}
+
 function refreshChoices() {
-  for (const group of $("history").querySelectorAll(".reply-choices")) {
+  for (const group of $("history").querySelectorAll(".reply-choices, .free-reply")) {
     group.disabled = busy || Number(group.dataset.turn) !== session.turns.length - 1;
   }
 }
@@ -376,6 +439,22 @@ function fillTurn(sec, t) {
   const r = t.result,
     u = r.urgency === "urgent";
   if (u) sec.classList.add("urgent");
+  const references = new Map();
+  const disclosure = el("details", "", "ref");
+  if (!u) {
+    const sourceList = sources(r);
+    const heading = el("summary", "本轮引用资料");
+    heading.prepend(icon("book"));
+    heading.append(el("span", String(sourceList.length), "action-count"));
+    disclosure.append(heading, el("p", r.web_status, "source-status"));
+    for (const v of sourceList) {
+      const article = el("article", "", "reference-card");
+      article.tabIndex = -1;
+      references.set(`[${v.id}]`, article);
+      article.append(link(v.title, v.url), el("p", v.text));
+      disclosure.append(article);
+    }
+  }
   const answer = el("div", "", "answer");
   answer.append(
     el(
@@ -386,15 +465,9 @@ function fillTurn(sec, t) {
           ? "本次辨证结论与方药建议"
           : "问诊助手",
     ),
-    ...r.summary.split(/\n\s*\n/).map((paragraph) => {
-      if (!paragraph.startsWith("方药建议：")) return el("p", paragraph);
-      const advice = el("p", "", "formula-note");
-      advice.append(
-        el("strong", "方药建议"),
-        document.createTextNode(paragraph.slice("方药建议：".length)),
-      );
-      return advice;
-    }),
+    ...r.summary.split(/\n\s*\n/).map((paragraph) =>
+      referencedParagraph(paragraph, references, disclosure),
+    ),
   );
   sec.append(answer);
   if (r.followup) {
@@ -404,7 +477,7 @@ function fillTurn(sec, t) {
       const group = el("fieldset", "", "reply-choices");
       group.dataset.turn = session.turns.indexOf(t);
       group.disabled = busy || session.turns.at(-1) !== t;
-      group.append(el("legend", "点选回答，也可以自己输入"));
+      group.append(el("legend", "可选回答"));
       for (const answer of r.options) {
         group.append(addButton(answer, () => {
           if (busy || session.turns.at(-1) !== t) return;
@@ -423,30 +496,27 @@ function fillTurn(sec, t) {
       details.append(el("summary", "后续拟确认"), list);
       f.append(details);
     }
+    const free = addButton("自己补充", () => $("q").focus());
+    free.className = "free-reply";
+    free.dataset.turn = session.turns.indexOf(t);
+    free.disabled = busy || session.turns.at(-1) !== t;
+    f.append(free);
     sec.append(f);
   }
   if (r.model_status) sec.append(el("small", r.model_status));
-  if (!u) {
-    const rr = sources(r),
-      d = el("details", "", "ref");
-    d.append(
-      el("summary", "依据与来源（" + rr.length + "）"),
-      el("p", r.web_status),
-    );
-    for (const v of rr) {
-      const a = el("article");
-      a.append(link(v.title, v.url), el("p", v.text));
-      d.append(a);
-    }
-    sec.append(d);
-  }
+  const activity = el("div", "", "turn-activity");
+  if (!u) activity.append(disclosure);
   if (t.events.length) {
-    const d = el("details", "", "past-trace"),
-      ol = el("ol");
-    ol.append(...t.events.map((e) => el("li", e.detail)));
-    d.append(el("summary", "工具记录（" + t.events.length + "）"), ol);
-    sec.append(d);
+    const d = el("details", "", "past-trace worklog");
+    const heading = el("summary", "问诊过程");
+    heading.prepend(icon("clock"));
+    heading.append(el("span", String(t.events.length), "action-count"));
+    const ol = el("ol", "", "event-list");
+    ol.append(...t.events.map(stepRow));
+    d.append(heading, ol);
+    activity.append(d);
   }
+  sec.append(activity);
   const bar = el("div", "", "turnbar");
   bar.append(
     addButton("复制本轮回答", async () => {
@@ -567,13 +637,17 @@ document
   .querySelectorAll("[data-example]")
   .forEach((b) => (b.onclick = () => insert(b.dataset.example)));
 $("stop").onclick = async () => {
-  if (!active) return;
+  const run = active;
+  if (!run) return;
+  $("stop").disabled = true;
   try {
-    await api("/api/runs/" + active + "/cancel", {});
-    $("stop").disabled = true;
-    say("已请求停止。");
+    await api("/api/runs/" + run + "/cancel", {});
+    if (active === run) $("live-status").textContent = "正在停止本轮问诊";
   } catch (e) {
-    say(e.message);
+    if (active === run) {
+      $("stop").disabled = false;
+      say(e.message);
+    }
   }
 };
 $("form").onsubmit = async (e) => {
@@ -581,7 +655,7 @@ $("form").onsubmit = async (e) => {
   if (!ready || busy) return;
   const s = session,
     text = $("q").value.trim();
-  if (!text || (!interviewV2 && text.length < 2)) {
+  if (!text || /^更正第 \d+ 轮的描述[：:]$/.test(text) || (!interviewV2 && text.length < 2)) {
     say("请填写你的症状或回答。");
     return;
   }
@@ -599,14 +673,17 @@ $("form").onsubmit = async (e) => {
   const sec = makeTurn(text, s.turns.length);
   $("history").append(sec);
   $("events").replaceChildren();
+  $("live-steps").hidden = true;
+  $("live-steps").open = false;
+  $("live-status").textContent = "已收到，正在开始本轮问诊";
   count();
   $("q").readOnly = true;
   lock(true);
   layout();
   $("live").hidden = false;
-  say("正在检查危险信号…");
+  say("");
   flow.scrollTop = flow.scrollHeight;
-  let follow = true;
+  let follow = true, shownSteps = 0;
   const onscroll = () => {
     follow = flow.scrollHeight - flow.clientHeight - flow.scrollTop < 60;
   };
@@ -636,7 +713,11 @@ $("form").onsubmit = async (e) => {
     $("stop").disabled = false;
     for (;;) {
       const j = await api("/api/runs/" + active);
-      $("events").replaceChildren(...j.events.map((v) => el("li", v.detail)));
+      if (j.events.length !== shownSteps) {
+        $("events").append(...j.events.slice(shownSteps).map(stepRow));
+        shownSteps = j.events.length;
+        $("live-steps").hidden = !shownSteps;
+      }
       if (j.state === "done") {
         const t = { text, result: j.result, events: j.events };
         s.turns.push(t);
@@ -651,11 +732,11 @@ $("form").onsubmit = async (e) => {
       }
       if (j.state === "failed" || j.state === "cancelled")
         throw Error(j.error || "本轮已停止，可修改后重试。");
-      say(
-        j.state === "stopping"
-          ? "正在停止…"
-          : j.events.at(-1)?.detail || "正在处理…",
-      );
+      const latest = j.events.at(-1);
+      const status = j.state === "stopping"
+        ? "正在停止本轮问诊"
+        : stepNames[latest?.tool]?.[0] || latest?.detail || "已收到，正在开始本轮问诊";
+      if ($("live-status").textContent !== status) $("live-status").textContent = status;
       await pause(400);
     }
   } catch (err) {

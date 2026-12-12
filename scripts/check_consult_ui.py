@@ -46,11 +46,16 @@ def main():
 
         def snap(stem):
             if args.screenshot:
-                page.screenshot(path=str(args.screenshot.with_stem(stem)))
+                page.screenshot(
+                    path=str(args.screenshot.with_stem(stem)), animations="disabled"
+                )
 
         layout()
         expect(page.locator(".hero-photo")).to_be_visible()
         page.locator(".hero-photo").evaluate("(image) => image.decode()")
+        expect(page.locator(".hero-photo")).to_have_attribute(
+            "src", "/consultation-herbs.webp"
+        )
         assert (
             page.locator("#form").bounding_box()["y"]
             < page.locator("#examples").bounding_box()["y"]
@@ -90,11 +95,16 @@ def main():
         assert "BGE" in page.locator(".past-trace ol").text_content()
         page.locator("#tab-ref").click()
         expect(page.locator("#sourcebody a").first).to_be_visible()
+        page.locator(".ref summary").click()
         layout()
         snap("consult-answer")
         with page.expect_download() as download:
             page.locator("#export").click()
         assert "问诊记录" in download.value.suggested_filename
+        q.fill("已有草稿")
+        page.get_by_role("button", name="更正第 1 轮的描述").click()
+        expect(q).to_have_value("已有草稿\n更正第 1 轮的描述：")
+        expect(q).to_be_focused()
         q.fill("仅第一场的草稿")
         page.locator("#new").click()
         assert q.input_value() == ""
@@ -149,7 +159,9 @@ def main():
             lambda r: r.fulfill(
                 json={
                     "state": "cancelled" if stopped else "running",
-                    "events": [{"detail": "本地检索"}],
+                    "events": [
+                        {"tool": "search", "detail": "本地检索", "seconds": 1.0}
+                    ],
                 }
             ),
         )
@@ -160,6 +172,10 @@ def main():
 
         page.route("**/api/runs/ui-cancel/cancel", cancel)
         page.locator("#send").click()
+        expect(page.locator("#live-status")).to_have_text("已检索本地中医馆藏")
+        assert not page.locator("#live-steps").evaluate("(node) => node.open")
+        page.locator("#live-steps summary").click()
+        expect(page.locator("#events li")).to_contain_text("本地检索")
         page.locator("#stop").click()
         expect(page.locator("#state")).to_contain_text("已停止")
         expect(q).to_have_value("睡不着")
@@ -229,6 +245,36 @@ def main():
         expect(page.locator(".turn").nth(6).locator("h2")).to_have_text(
             "本次辨证结论与方药建议", timeout=30000
         )
+        # A model may omit citations in a live run. Use a fixed result to check the link.
+        page.unroute("**/api/runs", use_local)
+        page.route("**/api/runs", lambda r: r.fulfill(json={"id": "citation-preview"}))
+        page.route(
+            "**/api/runs/citation-preview",
+            lambda r: r.fulfill(
+                json={
+                    "state": "done",
+                    "events": [],
+                    "result": {
+                        "phase": "assessment",
+                        "summary": "这是本轮依据 [W1]。",
+                        "web_status": "已核对公开资料",
+                        "web": [
+                            {
+                                "title": "参考资料",
+                                "url": "https://example.org/",
+                                "excerpt": "核对用的摘录。",
+                            }
+                        ],
+                    },
+                }
+            ),
+        )
+        q.fill("我再补充一下。")
+        page.locator("#send").click()
+        turn = page.locator(".turn").last
+        turn.get_by_role("button", name="查看引用 W1").click()
+        expect(turn.locator(".reference-card")).to_be_focused()
+        expect(turn.locator(".reference-card a")).to_have_text("[W1] 参考资料 ↗")
         assert not errors, errors
         print(
             "PASS: integrated consultations, urgent follow-up, session isolation, search, source disclosure, local import/export, old route removal, desktop/mobile, simulated cancel/error recovery."

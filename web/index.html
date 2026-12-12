@@ -81,7 +81,7 @@
                 <div class="hero">
                   <div class="hero-stage" id="hero-motion">
                     <img
-                      src="/consultation-table.webp"
+                      src="/consultation-herbs.webp"
                       alt=""
                       width="2172"
                       height="724"
@@ -108,8 +108,17 @@
               </section>
               <div id="history" role="log" aria-label="问诊对话"></div>
               <div id="live" hidden>
-                <span class="spinner"></span><b>正在处理主诉</b>
-                <ol id="events"></ol>
+                <div class="live-heading">
+                  <span class="spinner" aria-hidden="true"></span>
+                  <div>
+                    <span class="live-kicker">本轮进度</span>
+                    <p id="live-status" role="status"></p>
+                  </div>
+                </div>
+                <details id="live-steps" class="worklog" hidden>
+                  <summary>查看已记录的步骤</summary>
+                  <ol id="events" class="event-list"></ol>
+                </details>
               </div>
             </div>
           </main>
@@ -143,7 +152,7 @@
                     accept=".txt,text/plain"
                     hidden
                   /><small id="counter">0 / 1,200</small
-                  ><button id="stop" type="button" hidden>停止</button
+                  ><button id="stop" type="button" hidden>停止本轮</button
                   ><button id="send" class="primary">
                     发送
                     <svg aria-hidden="true" class="ic">
@@ -213,7 +222,7 @@
               加入输入框
             </button>
             <div class="sectionline outlinehead">
-              <h3>本次主诉</h3>
+              <h3>本次送出的信息</h3>
               <span id="nturn">0 条</span>
             </div>
             <ol id="turns"></ol>
