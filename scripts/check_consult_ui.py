@@ -43,7 +43,7 @@ def main():
 
         page.goto(home_url)
         start = page.get_by_role("link", name="开始问诊")
-        expect(page.get_by_role("heading", level=1)).to_have_text("把中医问诊带到家里。")
+        expect(page.get_by_role("heading", level=1)).to_have_text("您的家庭中医")
         portrait = page.locator(".portrait img")
         expect(portrait).to_be_visible()
         portrait.evaluate("(image) => image.decode()")

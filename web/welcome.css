@@ -125,9 +125,7 @@ a {
 }
 
 .welcome h1 span {
-  display: block;
   color: var(--forest);
-  margin-top: .21em;
 }
 
 .welcome-copy p {
@@ -194,7 +192,8 @@ a {
   max-width: 100%;
   object-fit: contain;
   object-position: bottom center;
-  transform: translateY(4%);
+  transform: scale(.9);
+  transform-origin: center bottom;
 }
 
 .guide {
