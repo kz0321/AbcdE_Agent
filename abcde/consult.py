@@ -541,11 +541,11 @@ def consult(
         claims.append(claim)
         advice = f"{explanation} [L{len(claims)}]"
     elif swallowing or result["urgency"] == "prompt":
-        advice = "眼下更要紧的是先查清这些表现的原因。先缓一缓自行试药，面诊时把正在用的药也带上，方便核对。"
+        advice = "这时候先把不舒服的原因弄清楚。手头有药的话，先别自己加，去看诊时把平时吃的药一并带上。"
     else:
         advice = (
             guidance
-            or "这次谈到的线索还不足以选定具体方剂。若想用中药，可以带上这份记录和现用药清单，让中医师结合舌脉核对证型，再商量用哪一方。"
+            or "选方还得看几处细节。要是想用中药，可以把今天说的这些和平时吃的药记下来，面诊时一并说给中医师听。"
         )
     result["summary"] += f"\n\n方药建议：{advice}"
     return result

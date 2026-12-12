@@ -7,9 +7,9 @@ QUESTION_COUNT = 5
 # Each entry distinguishes a reported symptom from an established cause.
 GUIDE = {
     "insomnia": (
-        "睡眠困难，中医通常称为“不寐”",
+        "这阵子睡不踏实，中医把这类情况叫“不寐”",
         "是躺下后很难入睡，还是睡着后容易醒？",
-        "记下入睡时间、夜醒次数和白天精力；如果已持续数周或妨碍日常生活，可预约全科或睡眠门诊。",
+        "这几天可以随手记一下几点睡着、夜里醒了几回，白天有没有受影响。要是拖了几周还这样，或者白天已经撑不住，可以约全科或睡眠门诊一起看看。",
     ),
     "gerd": (
         "反流样症状，中医可归入“吞酸”",
@@ -188,12 +188,12 @@ def local(matched, history, current, finish):
         if re.search("夜醒|容易醒|易醒|醒来.*难|半夜醒", patient) or (
             history and "睡着后容易醒" in history[-1]["followup"] and "后者" in current
         ):
-            label = "以睡眠维持困难为主的不寐表现"
+            label = "夜里睡不稳，容易醒"
         elif re.search("入睡难|很难入睡|很久.{0,4}睡着", patient) or (
             history and "睡着后容易醒" in history[-1]["followup"] and "前者" in current
         ):
-            label = "以入睡困难为主的不寐表现"
-        if label.startswith("以"):
+            label = "晚上躺下以后，得等很久才睡得着"
+        if label != GUIDE["insomnia"][0]:
             question = "白天的精神或注意力受到了多大影响？"
     if topic == "gerd" and re.search("饭后|餐后|躺下|平卧", patient):
         question = None
@@ -204,12 +204,12 @@ def local(matched, history, current, finish):
     )
     why = "你提到了“" + relevant + "”，" if relevant else "根据目前描述，"
     if finish:
-        summary = why + "目前更符合" + label + "。\n\n" + plan
+        summary = f"听你说下来，像是{label}。\n\n{plan}"
         if re.search("越来越|明显加重", current):
             summary += " 症状正在加重，建议尽快安排面诊。"
         return "assessment", summary, []
     return (
         "ask",
-        why + "我先按" + label + "来理解。",
+        why + "我想顺着这点再问一句。",
         next_questions(history, current, question),
     )
