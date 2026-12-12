@@ -5,6 +5,7 @@ from unittest.mock import Mock
 import requests
 
 from abcde.consult import consult
+from abcde.interview import CHEST_TIMING_QUESTION, PAIN_LOCATION_QUESTION
 
 
 class ConsultationTests(unittest.TestCase):
@@ -193,6 +194,8 @@ class ConsultationTests(unittest.TestCase):
         self.assertEqual(
             self.ask("有", history=hist, online=False)["urgency"], "urgent"
         )
+        hist[0]["followup"] = "现在有没有胸痛？"
+        self.assertEqual(self.ask("有", history=hist, online=False)["phase"], "urgent")
 
     def test_same_question_is_not_repeated(self):
         hist = [
@@ -319,6 +322,82 @@ class ConsultationTests(unittest.TestCase):
         self.assertIn("model_status", r)
         self.assertIn("睡", r["followup"])
         self.assertIn("主要是入睡困难", r["options"])
+
+    def test_bundled_swallow_pain_is_clarified_before_chest_triage(self):
+        question = "咽下去时喉咙或胸口会疼"
+        model = Mock(side_effect=AssertionError("local clarification should run first"))
+        result = self.ask(question, online=False, personalize=True, model=model)
+        self.assertEqual(result["followup"], PAIN_LOCATION_QUESTION)
+        self.assertEqual(result["phase"], "ask")
+        self.assertNotIn("120", result["summary"])
+        history = [
+            {
+                "patient": question,
+                "summary": result["summary"],
+                "followup": result["followup"],
+                "phase": "ask",
+            }
+        ]
+        throat = self.ask("吞咽时喉咙疼", history=history, online=False)
+        self.assertNotEqual(throat["followup"], CHEST_TIMING_QUESTION)
+        self.assertNotEqual(throat["phase"], "urgent")
+        timing = self.ask("胸口疼", history=history, online=False)
+        self.assertEqual(timing["followup"], CHEST_TIMING_QUESTION)
+        history.append(
+            {
+                "patient": "胸口疼",
+                "summary": timing["summary"],
+                "followup": timing["followup"],
+                "phase": "ask",
+            }
+        )
+        swallow_only = self.ask(
+            "胸口只在吞咽时疼",
+            history=history,
+            online=False,
+            personalize=True,
+            model=model,
+        )
+        self.assertEqual(swallow_only["phase"], "assessment")
+        self.assertEqual(swallow_only["urgency"], "prompt")
+        self.assertIn("是否需要检查食管", swallow_only["summary"])
+        self.assertEqual(
+            self.ask("有", history=history, online=False)["phase"], "urgent"
+        )
+
+    def test_swallow_trigger_does_not_hide_other_red_flags(self):
+        for patient in (
+            "吞咽时胸口疼，平时也会疼",
+            "吞咽时胸口疼，静坐时胸口也疼",
+            "咽东西时胸口疼，还在冒冷汗",
+            "喉咙疼，不能吞咽口水",
+            "不吞咽的时候胸口也疼",
+        ):
+            with self.subTest(patient=patient):
+                self.assertEqual(self.ask(patient, online=False)["phase"], "urgent")
+        for patient in (
+            "胸口疼只在吞咽时",
+            "吞咽时胸骨后灼痛",
+            "吞咽时胸口疼，不吞咽时胸口不疼",
+            "咽下去时喉咙疼",
+        ):
+            with self.subTest(patient=patient):
+                self.assertNotEqual(self.ask(patient, online=False)["phase"], "urgent")
+
+    def test_reject_model_question_combining_throat_and_chest(self):
+        model = Mock(
+            return_value={
+                "phase": "ask",
+                "urgency": "uncertain",
+                "impression": "先确认疼痛的位置。",
+                "plan": ["咽下去时喉咙或胸口会疼吗？"],
+                "options": ["会疼", "不会疼"],
+            }
+        )
+        r = self.ask("最近反酸", online=False, personalize=True, model=model)
+        self.assertEqual(model.call_count, 2)
+        self.assertNotIn("喉咙或胸口", r["followup"])
+        self.assertIn("model_status", r)
 
     def test_vague_swallowing_symptom_can_be_clarified_or_closed(self):
         case = "饭后反酸，吞咽时有点不适"

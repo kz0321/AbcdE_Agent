@@ -79,14 +79,27 @@
             <div class="column">
               <section id="intro">
                 <div class="hero">
-                  <img
-                    src="/consultation-table.webp"
-                    alt=""
-                    width="2172"
-                    height="724"
-                    class="hero-photo"
-                    fetchpriority="high"
-                  />
+                  <div class="hero-stage" id="hero-motion">
+                    <img
+                      src="/consultation-table.webp"
+                      alt=""
+                      width="2172"
+                      height="724"
+                      class="hero-photo"
+                      fetchpriority="high"
+                    />
+                    <div class="hero-light" aria-hidden="true"></div>
+                    <img
+                      src="/consultation-illustration.webp"
+                      alt=""
+                      width="1536"
+                      height="1024"
+                      class="hero-characters"
+                    />
+                    <button type="button" id="motion-toggle" aria-controls="hero-motion" aria-label="暂停海报动效" aria-pressed="false">
+                      <span aria-hidden="true"></span>
+                    </button>
+                  </div>
                   <div class="hero-copy">
                     <h1>今日问诊</h1>
                     <p>先说说哪里不舒服，咱们慢慢理清。</p>

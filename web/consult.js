@@ -351,6 +351,13 @@ function sidebar() {
   $("export").disabled = busy || !t.length;
   list();
 }
+$("motion-toggle").onclick = () => {
+  const button = $("motion-toggle");
+  const stage = $("hero-motion");
+  const paused = stage.toggleAttribute("data-paused");
+  button.setAttribute("aria-pressed", String(paused));
+};
+
 function makeTurn(text, i) {
   const s = el("section", "", "turn");
   s.append(
@@ -637,6 +644,7 @@ $("form").onsubmit = async (e) => {
         s.draft = "";
         saveSession(s);
         fillTurn(sec, t);
+        sec.classList.add("just-answered");
         say("");
         if (follow) sec.scrollIntoView({ block: "start" });
         break;

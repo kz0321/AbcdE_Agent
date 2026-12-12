@@ -3,6 +3,16 @@
 import re
 
 QUESTION_COUNT = 5
+PAIN_LOCATION_QUESTION = "吞咽时疼的位置，你能确定是在喉咙吗？"
+CHEST_TIMING_QUESTION = "不吞咽的时候，胸口也会疼吗？"
+SWALLOW_FLOW_QUESTION = "吞咽食物时，会觉得卡住吗？"
+THROAT_SITE = r"(?:喉咙|嗓子|咽喉|咽部)"
+CHEST_SITE = r"(?:胸口|胸部|胸骨后|胸前|心口|胸痛)"
+
+
+def combines_pain_sites(text):
+    return bool(re.search(THROAT_SITE, text) and re.search(CHEST_SITE, text))
+
 
 # Each entry distinguishes a reported symptom from an established cause.
 GUIDE = {
@@ -66,6 +76,8 @@ GUIDE = {
 
 # Responses are patient statements so a selected answer remains meaningful in later turns.
 LOCAL_OPTIONS = {
+    PAIN_LOCATION_QUESTION: ("吞咽时喉咙疼", "吞咽时胸口疼", "两处都疼"),
+    CHEST_TIMING_QUESTION: ("不吞咽时胸口也会疼", "胸口只在吞咽时疼"),
     GUIDE["insomnia"][1]: ("主要是入睡困难", "主要是睡着后容易醒", "两种情况都有"),
     GUIDE["gerd"][1]: (
         "主要是饭后反酸",
@@ -118,11 +130,7 @@ LOCAL_OPTIONS = {
         "有些疲倦，还能做事",
         "白天很困，注意力明显受影响",
     ),
-    "吞咽时主要是喉咙灼涩，还是觉得食物下去时卡住？": (
-        "主要是喉咙灼涩",
-        "食物下去时有卡住感",
-        "两种感觉都有",
-    ),
+    SWALLOW_FLOW_QUESTION: ("食物能顺利下咽", "食物往下咽会卡住"),
     "这几天和刚开始相比，症状有什么变化？": (
         "比刚开始轻了",
         "变化不大",

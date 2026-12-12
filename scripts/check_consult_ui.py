@@ -55,6 +55,26 @@ def main():
             page.locator("#form").bounding_box()["y"]
             < page.locator("#examples").bounding_box()["y"]
         )
+        page.locator(".hero-characters").evaluate("(image) => image.decode()")
+        motion = page.locator("#motion-toggle")
+        motion.click()
+        expect(motion).to_have_attribute("aria-pressed", "true")
+        assert (
+            page.locator(".hero-photo").evaluate(
+                "(image) => getComputedStyle(image).animationPlayState"
+            )
+            == "paused"
+        )
+        motion.click()
+        page.emulate_media(reduced_motion="reduce")
+        expect(motion).to_be_hidden()
+        assert (
+            page.locator(".hero-characters").evaluate(
+                "(image) => getComputedStyle(image).animationName"
+            )
+            == "none"
+        )
+        page.emulate_media(reduced_motion="no-preference")
         snap("consult")
         page.get_by_role("button", name="晚上睡不着").click()
         page.locator("#duration").fill("两周")

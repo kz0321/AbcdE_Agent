@@ -11,7 +11,17 @@ from xml.etree import ElementTree as ET
 import requests
 from bs4 import BeautifulSoup
 
-from .interview import QUESTION_COUNT, local, local_options
+from .interview import (
+    CHEST_SITE,
+    CHEST_TIMING_QUESTION,
+    PAIN_LOCATION_QUESTION,
+    QUESTION_COUNT,
+    SWALLOW_FLOW_QUESTION,
+    THROAT_SITE,
+    combines_pain_sites,
+    local,
+    local_options,
+)
 from .library import norm
 
 # Input aliases, local literature terms, public MedlinePlus topic, TCM interview, next question.
@@ -137,7 +147,22 @@ TOPICS = [
     ),
 ]
 URGENT = re.compile(
-    r"(?:水|口水|唾液)(?:也|都)?(?:完全)?(?:咽不下|吞不下)|胸痛|胸口.{0,8}(?:疼|痛|压|紧|闷)|喘不过气|呼吸困难|透不过气|无法呼吸|说不出整句|嘴唇发紫|口角歪|半边.{0,5}(?:无力|麻木)|(?:突然|突发).{0,8}(?:说不清|言语不清|无力|剧烈头痛)|雷击样头痛|昏迷|失去意识|呕血|吐血|大量出血|要自杀|想自杀|chest pain|cannot breathe|can't breathe"
+    r"(?:水|口水|唾液)(?:也|都)?(?:完全)?(?:咽不下|吞不下)|(?:无法|不能)(?:吞咽|咽下|吞下)(?:口水|唾液|水)|喘不过气|呼吸困难|透不过气|无法呼吸|说不出整句|嘴唇发紫|口角歪|半边.{0,5}(?:无力|麻木)|(?:突然|突发).{0,8}(?:说不清|言语不清|无力|剧烈头痛)|雷击样头痛|昏迷|失去意识|呕血|吐血|大量出血|要自杀|想自杀|cannot breathe|can't breathe"
+)
+CHEST_PAIN = re.compile(
+    r"胸痛|胸疼|(?:胸口|胸部|胸骨后|胸前|心口)[^，。；！？,.!?;]{0,8}?(?:疼|痛|压|紧|闷)|chest pain"
+)
+SWALLOW_WHEN = r"(?:(?:吞咽|咽东西|咽食物|咽下去|吞东西|吞下去|咽口水)(?:的时候|时)|一(?:吞咽|咽|吞)(?:就|便)|(?:吃东西|喝水)往下咽时)"
+SWALLOW_LINKED_CHEST = re.compile(
+    rf"(?<![不没]){SWALLOW_WHEN}[，,]?\s*(?:(?:{THROAT_SITE})(?:或|或者|和|、|还是))?"
+    rf"(?:觉得|感觉|会|才|就|有点|有些|又|也|都|\s)*(?P<chest>胸痛|胸疼|{CHEST_SITE}(?:里面|里|有点|有些|明显|会|就|才|都|也|发|刺|灼|\s)*(?:疼|痛))"
+    rf"|(?P<only>{CHEST_SITE})(?:只|仅)(?:在)?(?:吞咽|咽东西|咽下去)(?:的)?(?:时候|时)?(?:才|会|就)?(?:疼|痛)"
+)
+SWALLOW_ONLY_PAIN = re.compile(
+    rf"(?<![不没]){SWALLOW_WHEN}[^。！？；，、,.!?;]{{0,16}}(?:疼|痛|不适|灼)"
+)
+SEVERE_CHEST = re.compile(
+    r"(?:胸痛|胸口痛|胸口疼).{0,5}(?:剧烈|难忍)|(?:剧烈|难忍)的?(?:胸痛|胸口痛|胸口疼)|胸口.{0,5}(?:压榨|压迫感|被压住)"
 )
 NEG = re.compile(
     r"(?:没有|没出现|没觉得|无|否认|并无|未出现|不伴|不觉得|不|没)(?:明显|持续|任何)?$"
@@ -149,6 +174,54 @@ def affirmed(pattern, text):
         not NEG.search(text[max(0, m.start() - 8) : m.start()])
         for m in re.finditer(pattern, text)
     )
+
+
+def chest_triage(text):
+    """Distinguish explicitly swallow-triggered pain from standalone chest symptoms."""
+    linked = {
+        match.start("chest" if match.group("chest") else "only")
+        for match in SWALLOW_LINKED_CHEST.finditer(text)
+    }
+    for match in CHEST_PAIN.finditer(text):
+        following = text[match.end() :]
+        if re.match(
+            r"[，, ]*(?:只|仅)(?:在)?(?:吞咽|咽东西|咽下去)(?:时|的时候)", following
+        ):
+            linked.add(match.start())
+        if NEG.search(text[max(0, match.start() - 8) : match.start()]) or re.search(
+            r"(?:不|没|没有)(?:会|觉得|明显)?(?:疼|痛|压|紧|闷)$", match.group()
+        ):
+            continue
+        if match.start() not in linked:
+            return True, bool(linked)
+    urgent_with_swallowing = bool(linked) and affirmed(
+        r"冒冷汗|明显气促|快晕倒|疼得厉害|(?:不吞咽(?:时|的时候)?|平时|静坐时|活动时|运动时|走路时)(?:也|仍|还)(?:会)?(?:疼|痛|闷|紧)",
+        text,
+    )
+    return affirmed(SEVERE_CHEST, text) or urgent_with_swallowing, bool(linked)
+
+
+def triage_context(history, text):
+    # A short location answer inherits the trigger of the immediately preceding question.
+    entries = [(turn["patient"], turn["followup"]) for turn in history]
+    entries.append((text, ""))
+    replies = []
+    previous = ""
+    for patient, followup in entries:
+        reply = norm(patient).strip()
+        if previous == PAIN_LOCATION_QUESTION:
+            site = re.fullmatch(
+                r"(?:在|就是)?(胸口|胸骨后|喉咙|嗓子)(?:会)?(?:疼|痛)?[。！]?", reply
+            )
+            if site:
+                reply = f"吞咽时{site[1]}疼"
+            elif re.fullmatch(
+                r"(?:两个地方|两处)(?:都)?(?:会)?(?:疼|痛)[。！]?", reply
+            ):
+                reply = "吞咽时喉咙疼；吞咽时胸口疼"
+        replies.append(reply)
+        previous = norm(followup)
+    return "；".join(replies)
 
 
 def web_topic(topic):
@@ -344,23 +417,28 @@ def consult(
     finish = answered >= QUESTION_COUNT or any(
         t.get("phase") in ("assessment", "urgent") for t in history
     )
-    q = norm(" ".join([t["patient"] for t in history] + [text]))
+    q = norm("；".join([t["patient"] for t in history] + [text]))
     # Never scan assistant questions as if the patient had endorsed their symptoms.
 
     event("triage", "检查明确提到的危险信号")
     prior = norm(history[-1]["followup"]) if history else ""
     yes = bool(re.fullmatch(r"(?:是|有|有的|是的|对|会)[。！! ]*", norm(text).strip()))
+    reported = triage_context(history, text)
+    chest_urgent, swallow_chest = chest_triage(reported)
+    prior_chest_urgent, prior_swallow_chest = chest_triage(
+        prior.replace("有没有", "有")
+    )
     positive_reply = (
         yes
-        and bool(URGENT.search(prior))
-        and not re.search(r"还是|或者|没有|不伴", prior)
+        and (prior_chest_urgent or bool(URGENT.search(prior)))
+        and not re.search(r"还是|或|(?<!有)没有|不伴", prior)
     )
     abrupt_headache = (
         "头痛" in prior
         and "最痛" in prior
         and bool(re.search(r"瞬间|一瞬|立刻|突然|几秒|一秒", text))
     )
-    if affirmed(URGENT, q) or positive_reply or abrupt_headache:
+    if chest_urgent or affirmed(URGENT, reported) or positive_reply or abrupt_headache:
         return {
             "status": "consult",
             "urgency": "urgent",
@@ -410,26 +488,88 @@ def consult(
                 + (" / 已读取" if ref else " / 未获得可用页面"),
             )
     phase, summary, plan = local(matched, history, text, finish)
-    swallowing = affirmed(
-        r"吞咽(?:时)?(?:有点|有些|明显)?(?:困难|不适|疼痛)|咽东西.{0,4}(?:卡|痛)|食物.{0,5}卡",
-        q,
+    current = norm(text)
+    current_swallow_chest = chest_triage(current)[1]
+    uncertain_location = (combines_pain_sites(current) and current_swallow_chest) or (
+        yes and prior_swallow_chest and combines_pain_sites(prior)
     )
+    confirmed_swallow_chest = any(
+        chest_triage(reply)[1] and not combines_pain_sites(reply)
+        for reply in reported.split("；")
+    )
+    only_with_swallowing = confirmed_swallow_chest and bool(
+        (
+            current_swallow_chest
+            and re.search(r"(?:只|仅)(?:有|在)?(?:吞咽|咽东西|咽下去)", current)
+        )
+        or (
+            prior == CHEST_TIMING_QUESTION
+            and re.fullmatch(r"(?:没有|不会|不疼|不会疼)[。！ ]*", current)
+        )
+    )
+    finish = finish or only_with_swallowing
+    swallowing_difficulty = affirmed(r"吞咽困难|咽不下|吞不下|食物.{0,8}卡", reported)
+    swallowing = (
+        uncertain_location
+        or swallow_chest
+        or affirmed(
+            SWALLOW_ONLY_PAIN.pattern
+            + r"|吞咽(?:时)?(?:有点|有些|明显)?(?:困难|不适|疼痛)|食物.{0,5}卡",
+            reported,
+        )
+    )
+    used_questions = {turn["followup"] for turn in history}
+    priority_question = ""
+    if not finish:
+        if uncertain_location and PAIN_LOCATION_QUESTION not in used_questions:
+            priority_question = PAIN_LOCATION_QUESTION
+        elif CHEST_TIMING_QUESTION not in used_questions and (
+            (
+                confirmed_swallow_chest
+                and not uncertain_location
+                and not re.search(r"只在吞咽|只有吞咽|仅在吞咽", current)
+            )
+            or (prior == PAIN_LOCATION_QUESTION and affirmed(CHEST_SITE, current))
+        ):
+            priority_question = CHEST_TIMING_QUESTION
     unclear_swallowing = (
         swallowing
-        and not history
-        and not re.search("吞咽困难|卡住|卡在|咽不下|堵住|咽部灼|喉咙灼", q)
+        and not swallow_chest
+        and not swallowing_difficulty
+        and not re.search(THROAT_SITE, q)
+    )
+    swallowing_warning = (
+        confirmed_swallow_chest or swallowing_difficulty or unclear_swallowing
     )
     if swallowing:
-        summary += "\n\n吞咽时若觉得食物卡住、越来越难下咽，请尽快看消化科；若水或口水也咽不下，请立即急诊。先缓一缓试方，把吞咽不适的原因弄清。"
-        if unclear_swallowing and not finish:
-            plan.insert(0, "吞咽时主要是喉咙灼涩，还是觉得食物下去时卡住？")
+        if only_with_swallowing:
+            summary = "你说只有吞咽时胸口疼。若反复出现或越来越疼，尽快安排面诊，把这条线索告诉医生，看看是否需要检查食管。"
+        elif confirmed_swallow_chest and not uncertain_location:
+            summary = "你说胸口疼跟吞咽有关系。要是这几天反复出现，或者越来越难咽，尽快安排面诊查清楚。"
+        if priority_question:
+            summary = (
+                "咽下去会疼，我们先把位置弄清楚。"
+                if priority_question == PAIN_LOCATION_QUESTION
+                else "胸口的痛和吞咽有没有关系，会影响接下来怎么处理。"
+            )
+            plan.insert(0, priority_question)
+        elif (
+            unclear_swallowing
+            and not finish
+            and SWALLOW_FLOW_QUESTION not in used_questions
+        ):
+            plan.insert(0, SWALLOW_FLOW_QUESTION)
+        if not priority_question and swallowing_warning:
+            summary += "\n\n吞咽时若觉得食物卡住、越来越难下咽，请尽快看消化科；若水或口水也咽不下，请立即急诊。"
     plan = plan[: QUESTION_COUNT - answered] if not finish else []
     if not plan:
         phase, finish = "assessment", True
     followup = plan[0] if plan else ""
     result = {
         "status": "consult",
-        "urgency": "undetermined" if matched else "uncertain",
+        "urgency": "prompt"
+        if only_with_swallowing
+        else ("undetermined" if matched else "uncertain"),
         "phase": phase,
         "summary": summary,
         "followup": followup,
@@ -457,7 +597,7 @@ def consult(
         )
 
     guidance = ""
-    if personalize:
+    if personalize and not priority_question and not only_with_swallowing:
         from .patient_model import synthesize
 
         event("model", "整理主诉、追问及本次可用资料")
@@ -469,6 +609,7 @@ def consult(
                 history=history,
                 finish=finish,
                 unclear_swallowing=unclear_swallowing,
+                swallow_chest=swallow_chest,
                 **({"call": model} if model else {}),
             )
         except (ValueError, requests.RequestException, TypeError, IndexError, KeyError):
@@ -509,7 +650,7 @@ def consult(
                             + obj["next_step"],
                         ]
                     )
-                if swallowing and not re.search(
+                if swallowing_warning and not re.search(
                     "吞咽|下咽|咽不下|卡住", obj["next_step"]
                 ):
                     parts.append(
