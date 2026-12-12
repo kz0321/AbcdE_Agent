@@ -1,4 +1,4 @@
-"""Patient intake. Medical education and care navigation, with no external free-text transfer."""
+"""Patient intake. Local evidence retrieval, public topic lookup and contextual model synthesis."""
 
 import os
 import re
@@ -11,8 +11,8 @@ from xml.etree import ElementTree as ET
 import requests
 from bs4 import BeautifulSoup
 
-from .library import norm
 from .interview import finished, local
+from .library import norm
 
 # Input aliases, local literature terms, public MedlinePlus topic, TCM interview, next question.
 TOPICS = [
@@ -137,9 +137,11 @@ TOPICS = [
     ),
 ]
 URGENT = re.compile(
-    r"胸痛|胸口.{0,8}(?:疼|痛|压|紧|闷)|喘不过气|呼吸困难|透不过气|无法呼吸|说不出整句|嘴唇发紫|口角歪|半边.{0,5}(?:无力|麻木)|(?:突然|突发).{0,8}(?:说不清|言语不清|无力|剧烈头痛)|雷击样头痛|昏迷|失去意识|呕血|吐血|大量出血|要自杀|想自杀|chest pain|cannot breathe|can't breathe"
+    r"(?:水|口水|唾液)(?:也|都)?(?:完全)?(?:咽不下|吞不下)|胸痛|胸口.{0,8}(?:疼|痛|压|紧|闷)|喘不过气|呼吸困难|透不过气|无法呼吸|说不出整句|嘴唇发紫|口角歪|半边.{0,5}(?:无力|麻木)|(?:突然|突发).{0,8}(?:说不清|言语不清|无力|剧烈头痛)|雷击样头痛|昏迷|失去意识|呕血|吐血|大量出血|要自杀|想自杀|chest pain|cannot breathe|can't breathe"
 )
-NEG = re.compile(r"(?:没有|没出现|无|否认|并无|未出现|不伴)(?:明显|持续|任何)?$")
+NEG = re.compile(
+    r"(?:没有|没出现|没觉得|无|否认|并无|未出现|不伴|不觉得|不|没)(?:明显|持续|任何)?$"
+)
 
 
 def affirmed(pattern, text):
@@ -156,6 +158,7 @@ def web_topic(topic):
         "bloodglucose": "blood glucose",
         "sweat": "sweat",
         "gerd": "gastroesophageal reflux",
+        "talkingwithyourdoctor": "talking with your doctor",
         "dizzinessandvertigo": "dizziness and vertigo",
         "nauseaandvomiting": "nausea and vomiting",
     }.get(topic, topic)
@@ -211,6 +214,75 @@ def web_topic(topic):
             and (loc.path == f"/{topic}.html" or query.lower() in title.lower())
         ):
             return {"title": title, "url": url, "excerpt": summary[:500]}
+    return None
+
+
+# Each reference points to an exact, dose-free sentence in the bundled edition.
+# Both patient-reported clues are required before considering it for display.
+FORMULAS = (
+    (
+        "insomnia",
+        r"虚烦|心烦|烦躁",
+        r"疲乏|乏力|劳累|疲倦",
+        "2598887-31",
+        "虛勞虛煩不得眠，酸棗仁湯主之。",
+        "《金匮要略》谈到人疲乏、心里却烦得睡不安时，用酸枣仁汤来说明养血安神的思路。是否属于这种虚烦，还要结合用药和舌脉辨别。",
+    ),
+    (
+        "constipation",
+        r"干硬|干结|大便干|又干又硬",
+        r"小便频|小便多|小便次数多",
+        "2607901-92",
+        "大便則鞕，其脾為約，麻子仁丸主之。",
+        "《伤寒论》讲脾约，举的是麻子仁丸：大便干硬、兼小便较频时，辨的是津液不足以润肠。若便质偏软、主要是无力排出，辨治方向就不同。",
+    ),
+    (
+        "gerd",
+        r"嗳气|打嗝",
+        r"胃脘.{0,3}(?:痞|堵|胀满)|胃里.{0,4}堵",
+        "2607901-73",
+        "心下痞鞕，噫氣不除者，旋覆代赭湯主之。",
+        "《伤寒论》用旋覆代赭汤讲解胃脘痞堵、嗳气不止时的降逆思路。还要辨有无胃虚、痰阻，单凭酸水上涌不足以选方。",
+    ),
+    (
+        "gas",
+        r"恶心|干呕|呕吐",
+        r"肠鸣|咕噜",
+        "2598887-68",
+        "嘔而腸鳴，心下痞者，半夏瀉心湯主之。",
+        "《金匮要略》以半夏泻心汤说明呕、肠鸣与胃脘痞满同见时怎样调和中焦。胃脘有无痞满、是否属寒热错杂，是能否采用这一治法的分别。",
+    ),
+)
+
+
+def formula_reference(lib, topics, patient):
+    for topic, clue, companion, pid, quote, explanation in FORMULAS:
+        if topic not in topics or not all(
+            affirmed(x, patient) for x in (clue, companion)
+        ):
+            continue
+        for row in lib.read(pid):
+            if row["id"] == pid and quote in row["text"]:
+                return {
+                    "claim": "经典方义",
+                    "quote": quote,
+                    "evidence": row,
+                }, explanation
+    return None
+
+
+def excerpt(rows, terms):
+    for row in rows:
+        raw = row["text"]
+        normalized = norm(raw)
+        for term in terms.split():
+            pos = normalized.find(term)
+            if pos < 0:
+                continue
+            # Recheck after conversion in case a normalization changed the offsets.
+            quote = raw[max(0, pos - 30) : pos + len(term) + 65].strip()
+            if term in norm(quote):
+                return {"claim": "文献摘录", "quote": quote, "evidence": row}
     return None
 
 
@@ -283,26 +355,24 @@ def consult(
         }
     matched = [t for t in TOPICS if affirmed(t[0], q)][:2]
     claims, web = [], []
-    for _, terms, topic, _, _ in matched:
+    plans = [(t[1], t[2]) for t in matched] or [(q[:240], "talkingwithyourdoctor")]
+    for terms, topic in plans:
         passages = lib.search(terms, 6, dense_query=q)
+        event("search", f"核心馆藏 BM25 + 中文 BGE / {len(passages)} 个候选段落")
+        claim = excerpt(passages, terms)
+        if claim:
+            claims.append(claim)
         if extended:
-            passages += lib.extended_search(terms, 2)
-        event(
-            "search", f"核心馆藏 BM25 + 中文 BGE / {terms} / {len(passages)} 个候选段落"
-        )
-        # Display only the historical symptom term, never turn a historical recipe into advice.
-        for row in passages:
-            raw = row["text"]
-            marker = next((term for term in terms.split() if term in norm(raw)), None)
-            if marker:
-                pos = norm(raw).find(marker)
-                quote = raw[pos : pos + len(marker)]
-                if norm(quote) != marker:
-                    continue
-                claims.append(
-                    {"claim": "古籍症状用语参考", "quote": quote, "evidence": row}
-                )
-                break
+            hits = lib.extended_search(terms, 6)
+            claim = excerpt(hits, terms)
+            if claim:
+                claims.append(claim)
+            event(
+                "extended",
+                f"TCMOC / ModelScope 扩展馆藏 / {len(hits)} 个候选段落"
+                if lib.external.exists()
+                else "扩展索引未安装，仅使用核心馆藏",
+            )
         if online:
             try:
                 ref = (fetch or web_topic)(topic)
@@ -313,10 +383,26 @@ def consult(
             event(
                 "web",
                 "MedlinePlus / "
-                + topic
+                + (topic if matched else "通用问诊沟通资料")
                 + (" / 已读取" if ref else " / 未获得可用页面"),
             )
     phase, summary, followup = local(matched, history, text, finish)
+    swallowing = affirmed(
+        r"吞咽(?:时)?(?:有点|有些|明显)?(?:困难|不适|疼痛)|咽东西.{0,4}(?:卡|痛)|食物.{0,5}卡",
+        q,
+    )
+    unclear_swallowing = (
+        swallowing
+        and not history
+        and not re.search("吞咽困难|卡住|卡在|咽不下|堵住|咽部灼|喉咙灼", q)
+    )
+    if swallowing:
+        phase = "ask" if unclear_swallowing and not finish else "assessment"
+        summary += "\n\n吞咽时若觉得食物卡住、越来越难下咽，请尽快看消化科；若水或口水也咽不下，请立即急诊。先缓一缓试方，把吞咽不适的原因弄清。"
+        followup = (
+            "吞咽时主要是喉咙灼涩，还是觉得食物下去时卡住？" if phase == "ask" else ""
+        )
+        finish = phase == "assessment"
     result = {
         "status": "consult",
         "urgency": "undetermined" if matched else "uncertain",
@@ -326,7 +412,9 @@ def consult(
         "claims": claims,
         "web": web,
         "web_status": (
-            "已读取公开健康资料，供了解相关症状。"
+            "未匹配到具体症状主题，联网来源仅用于整理问诊线索。"
+            if web and not matched
+            else "已读取公开健康资料，供了解相关症状。"
             if web and len(web) == len(matched)
             else "部分健康资料未取回；请勿将来源缺失理解为风险较低。"
             if web
@@ -347,6 +435,7 @@ def consult(
                 stop,
                 history=history,
                 finish=finish,
+                unclear_swallowing=unclear_swallowing,
                 **({"call": model} if model else {}),
             )
         except (ValueError, requests.RequestException, TypeError, IndexError, KeyError):
@@ -368,10 +457,13 @@ def consult(
                 phase = obj["phase"]
                 prefix = "建议尽快面诊。" if obj["urgency"] == "prompt" else ""
                 parts = [obj["impression"]]
+                if phase == "ask":
+                    parts.append(obj["principle"])
                 if phase == "assessment":
                     parts.extend(
                         [
                             obj["basis"],
+                            obj["principle"],
                             (
                                 prefix
                                 if prefix
@@ -383,10 +475,27 @@ def consult(
                             + obj["next_step"],
                         ]
                     )
+                if swallowing and not re.search(
+                    "吞咽|下咽|咽不下|卡住", obj["next_step"]
+                ):
+                    parts.append(
+                        "吞咽时若有食物卡住感，请尽快看消化科；连水或唾液都咽不下时立即急诊。"
+                    )
                 result.update(
                     phase=phase,
                     urgency=obj["urgency"],
                     summary="\n\n".join(parts),
                     followup=obj["question"].strip() if phase == "ask" else "",
                 )
+    if (
+        result["phase"] == "assessment"
+        and result["urgency"] in ("uncertain", "undetermined")
+        and not swallowing
+        and not affirmed(r"黑便|便血|怀孕|妊娠|哺乳|儿童|宝宝|婴儿|孩子|小朋友", q)
+    ):
+        ref = formula_reference(lib, {t[2] for t in matched}, q)
+        if ref:
+            claim, explanation = ref
+            claims.append(claim)
+            result["summary"] += f"\n\n方义参考：{explanation} [L{len(claims)}]"
     return result

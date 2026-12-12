@@ -38,16 +38,12 @@ const blank = () => ({
   draft: "",
   duration: "",
   trigger: "",
-  online: true,
-  extended: false,
-  personal: false,
 });
 let session = blank(),
   sessions = [session],
   busy = false,
   active = null,
   ready = false,
-  modelReady = false,
   ime = -1000,
   drawer = "",
   refs = false,
@@ -147,17 +143,13 @@ $("closenotes").onclick = () => {
 };
 $("scrim").onclick = closeDrawer;
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && !$("prefs").open && drawer) closeDrawer();
+  if (e.key === "Escape" && drawer) closeDrawer();
 });
 narrow.onchange = () => {
   noteOpen = !narrow.matches;
   closeDrawer();
 };
 mobile.onchange = closeDrawer;
-$("options").onclick = () => {
-  $("prefs").showModal();
-};
-$("close").onclick = () => $("prefs").close();
 $("find").oninput = list;
 function count() {
   session.draft = $("q").value;
@@ -171,46 +163,12 @@ function lock(v) {
   busy = v;
   $("send").disabled = v || !ready;
   $("new").disabled = v;
-  $("scope").disabled = v;
   $("stop").hidden = !v;
   $("stop").disabled = !active;
-  $("online").disabled = v;
-  $("extended").disabled = v;
-  $("personal").disabled = v || !modelReady;
-  $("webmode").disabled = v;
   $("reset").disabled = v;
   $("export").disabled = v || !session.turns.length;
   list();
 }
-function settings() {
-  $("ai-mode").textContent = session.personal ? "模型问诊已开启" : "模型问诊";
-  $("ai-mode").setAttribute("aria-pressed", String(session.personal));
-  $("scope").value = session.online ? "hybrid" : "local";
-  $("mode-label").textContent = session.personal ? "DeepSeek 辅助" : "基础问诊";
-  for (const k of ["online", "extended", "personal"]) $(k).checked = session[k];
-  $("webmode").setAttribute("aria-pressed", String(session.online));
-  $("webmode").querySelector("span").textContent = session.online
-    ? "联网资料"
-    : "仅本地";
-}
-for (const k of ["online", "extended", "personal"])
-  $(k).onchange = () => {
-    session[k] = $(k).checked;
-    settings();
-  };
-$("webmode").onclick = () => {
-  session.online = !session.online;
-  settings();
-};
-$("scope").onchange = () => {
-  session.online = $("scope").value === "hybrid";
-  settings();
-};
-$("ai-mode").onclick = () => {
-  $("prefs").showModal();
-  if (!$("personal").disabled) $("personal").focus();
-};
-$("answer-mode").onclick = () => $("prefs").showModal();
 function insert(text) {
   let t = $("q"),
     next = (t.value.trim() ? t.value.trim() + "\n" : "") + text;
@@ -266,13 +224,13 @@ $("file").onchange = async (e) => {
 };
 function sources(r) {
   return [
-    ...(r.claims || []).map((c) => ({
-      title: "《" + c.evidence.book + "》",
+    ...(r.claims || []).map((c, i) => ({
+      title: "[L" + (i + 1) + "] " + (c.evidence.collection || "本地文献") + " · " + c.evidence.book,
       text: c.quote,
       url: c.evidence.source,
     })),
-    ...(r.web || []).map((v) => ({
-      title: v.title,
+    ...(r.web || []).map((v, i) => ({
+      title: "[W" + (i + 1) + "] " + v.title,
       text: v.excerpt,
       url: v.url,
     })),
@@ -339,7 +297,7 @@ function fillTurn(sec, t) {
           ? "初步判断与下一步"
           : "问诊助手",
     ),
-    el("p", r.summary),
+    ...r.summary.split(/\n\s*\n/).map((paragraph) => el("p", paragraph)),
   );
   if (r.followup) {
     const f = el("div", "", "follow");
@@ -419,7 +377,6 @@ function activate(s) {
   $("trigger").value = s.trigger;
   count();
   say("");
-  settings();
   tab(false);
   sidebar();
   layout();
@@ -546,9 +503,9 @@ $("form").onsubmit = async (e) => {
               })),
             }
           : {}),
-        online: s.online,
-        extended: s.extended,
-        personalize: s.personal,
+        online: true,
+        extended: true,
+        personalize: true,
       })
     ).id;
     $("stop").disabled = false;
@@ -592,19 +549,11 @@ async function connect() {
     const s = await api("/api/library");
     if (!s.consultation) throw Error("当前服务未开启问诊。");
     interviewV2 = s.interview_version === 2;
-    modelReady = s.configured;
     ready = true;
     $("connection").classList.add("ok");
     $("connection").textContent = "本地服务在线";
-    $("retrieval").textContent = s.retrieval
-      ? s.retrieval.method +
-        " / " +
-        s.retrieval.passages.toLocaleString() +
-        " 个段落"
-      : "当前服务未加载 BGE";
-    if (!modelReady)
-      $("privacy").textContent = "当前服务未配置模型密钥。基础问诊可用。";
-    $("extLabel").hidden = !Object.keys(s.external).length;
+    if (!s.configured)
+      $("privacy").textContent = "模型尚未配置，本轮可用本地资料及联网主题检索。";
   } catch (e) {
     say(e.message);
     $("connection").textContent = "服务未连接";
@@ -612,7 +561,6 @@ async function connect() {
   lock(false);
 }
 drawerUI();
-settings();
 list();
 sidebar();
 tab(false);

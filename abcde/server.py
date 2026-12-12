@@ -60,8 +60,8 @@ class Ask(BaseModel):
     finalize: bool = False
     mode: Literal["consult", "agent", "single", "expanded"] = "consult"
     online: bool = True
-    personalize: bool = False
-    extended: bool = False
+    personalize: bool = True
+    extended: bool | None = None
 
 
 @app.get("/api/library")
@@ -106,7 +106,7 @@ def start(body: Ask, request: Request):
     if not body.question.strip():
         raise HTTPException(422, "请输入问题")
     lib = request.app.state.library
-    if body.extended and not lib.external.exists():
+    if body.mode != "consult" and body.extended and not lib.external.exists():
         raise HTTPException(409, "扩展索引尚未构建")
     with lock:
         for k in list(jobs):
@@ -144,14 +144,19 @@ def start(body: Ask, request: Request):
                     emit,
                     job["stop"],
                     body.online,
-                    body.extended,
+                    body.extended is not False,
                     personalize=body.personalize,
                     history=[t.model_dump() for t in body.history],
                     finalize=body.finalize,
                 )
             else:
                 result = research(
-                    lib, body.question, emit, job["stop"], body.mode, body.extended
+                    lib,
+                    body.question,
+                    emit,
+                    job["stop"],
+                    body.mode,
+                    bool(body.extended),
                 )
             with lock:
                 if job["stop"].is_set():

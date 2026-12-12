@@ -4,13 +4,13 @@
 <p align="center"><a href="README.md">English</a> &nbsp; / &nbsp; <a href="README.zh-CN.md">简体中文</a></p>
 <p align="center"><a href="#quick-start"><img src="https://img.shields.io/badge/Quick_start-Python_3.12-245640" alt="Quick start"></a> <a href="data/README.md"><img src="https://img.shields.io/badge/Corpus-8%2C455_passages-425b54" alt="8,455 passages"></a> <a href="evaluation/README.md"><img src="https://img.shields.io/badge/Evaluation-60_live_runs-476b68" alt="60 live runs"></a> <a href="LICENSE"><img src="https://img.shields.io/badge/Code-AGPLv3%2B-555a55" alt="Code license"></a></p>
 
-Describe a symptom in everyday Chinese, answer follow-up questions, and inspect the sources. The default consultation checks a limited set of warning signs, searches the local collection, and optionally retrieves MedlinePlus information by topic. It offers educational guidance and care navigation. It has no clinical validation and cannot establish a diagnosis or prescribe treatment. Free-text case details stay local unless the user explicitly enables DeepSeek assistance. The patient workspace supports in-memory conversations, local text-note import, cited answers, a symptom notebook and explicit export. Reloading clears the browser conversations.
+Describe a symptom in everyday Chinese, answer follow-up questions, and inspect the sources. The default consultation checks a limited set of warning signs, searches the local collection, and retrieves MedlinePlus information by topic. It offers educational guidance and care navigation. It has no clinical validation and cannot establish a diagnosis or prescribe treatment. Routine turns send the conversation and relevant excerpts to DeepSeek by default. MedlinePlus receives only mapped public topics. An installed TCMOC / ModelScope index is searched alongside the core corpus. The patient workspace supports in-memory conversations, local text-note import, cited answers, a symptom notebook and explicit export. Reloading clears the browser conversations.
 
 ![Patient consultation workspace](assets/consult.png)
 
 [Patient-query retrieval comparison](evaluation/symptom-benchmark.md) / [Consultation response](assets/consult-answer.png) / [Mobile layout](assets/consult-mobile.png)
 
-Model-assisted interviews include the earlier questions and replies. The assistant can conclude on the first turn and asks at most two clarifying questions. Patients can request an assessment sooner. The closing answer gives a provisional impression, supporting observations and an actionable next step. Red flags take priority over completing an interview.
+Model-assisted interviews include the earlier questions and replies. The assistant can conclude on the first turn and asks at most two clarifying questions. Patients can request an assessment sooner. The closing answer gives a provisional impression, supporting observations, traditional treatment principles and an actionable next step. When the reported clues match a verified classical passage, the answer also explains the formula in its historical context. Red flags take priority over completing an interview.
 
 ## Quick start
 
@@ -52,7 +52,7 @@ The verified extended build indexes **112,975 TCMOC passages** and **402,704 Mod
 python scripts/fetch_extended.py
 ```
 
-After a successful build, refresh the workbench and enable the extended collection checkbox. The source files, credentials and large derived index stay on your machine. See [data, provenance and licenses](data/README.md).
+After a successful build, the next consultation searches the extended collection automatically. The source files, credentials and large derived index stay on your machine. See [data, provenance and licenses](data/README.md).
 
 ## How it works
 
@@ -79,6 +79,6 @@ python -m unittest discover -s tests -v
 python -m evaluation.run    # billed provider calls; writes evaluation/results.json
 ```
 
-For browser acceptance, install Playwright separately, run `python -m playwright install chromium`, start the server, and run `python scripts/check_consult_ui.py`. This exercises the patient workspace, real retrieval, privacy controls and failure handling. The same script accepts a desktop browser executable and the [desktop-agent-ui](https://github.com/Ludi-Herry/desktop-agent-ui) clipping audit.
+For browser acceptance, install Playwright separately, run `python -m playwright install chromium`, start the server, and run `python scripts/check_consult_ui.py`. This exercises the patient workspace, real retrieval, outbound-data disclosure and failure handling. The same script accepts a desktop browser executable and the [desktop-agent-ui](https://github.com/Ludi-Herry/desktop-agent-ui) clipping audit.
 
 This repository is the **2026 open-source reconstruction** of AbcdE. Its retrieval pipeline, published corpus and historical release evaluation are documented separately. [Code license](LICENSE) · [Data licenses](data/README.md) · [Upstream credits](THIRD_PARTY_NOTICES.md)

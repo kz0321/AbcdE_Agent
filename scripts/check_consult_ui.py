@@ -2,7 +2,8 @@
 
 import argparse
 from pathlib import Path
-from playwright.sync_api import sync_playwright, expect
+
+from playwright.sync_api import expect, sync_playwright
 
 
 def main():
@@ -24,6 +25,13 @@ def main():
         expect(page.locator("#send")).to_be_enabled(timeout=30000)
         assert page.request.get(args.url + "/library.html").status == 404
         assert not page.get_by_text("古籍查证", exact=True).count()
+
+        expect(page.get_by_role("heading", name="今日问诊")).to_be_visible()
+        assert (
+            page.locator("#prefs, #scope, #answer-mode, #webmode, #ai-mode").count()
+            == 0
+        )
+        expect(page.locator("#privacy")).to_contain_text("DeepSeek")
 
         def layout():
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
@@ -50,7 +58,7 @@ def main():
         q.press("Control+Enter")
         assert not page.locator(".turn").count()
         page.locator("#send").click()
-        expect(page.locator(".turn .follow")).to_be_visible(timeout=50000)
+        expect(page.locator(".turn .ref")).to_be_visible(timeout=150000)
         page.locator(".ref summary").click()
         expect(page.locator(".ref a").first).to_be_visible()
         assert "BGE" in page.locator(".past-trace ol").text_content()
@@ -65,8 +73,6 @@ def main():
         page.locator("#new").click()
         assert q.input_value() == ""
         assert not page.locator(".turn").count()
-        page.locator("#scope").select_option("local")
-        expect(page.locator("#webmode")).to_have_attribute("aria-pressed", "false")
         page.locator("#file").set_input_files(
             {
                 "name": "note.txt",
@@ -76,14 +82,15 @@ def main():
         )
         expect(q).to_have_value("饭后反酸")
         q.press("Control+Enter")
-        expect(page.locator(".ref")).to_be_visible(timeout=30000)
+        expect(page.locator(".ref")).to_be_visible(timeout=150000)
         page.locator(".ref summary").click()
-        assert "未联网" in page.locator(".ref").inner_text()
+        trace = page.locator(".past-trace ol").text_content()
+        for tool in ("BM25", "TCMOC", "MedlinePlus", "主诉"):
+            assert tool in trace, trace
         page.locator("#find").fill("睡")
         expect(page.locator(".session")).to_have_count(1)
         page.locator(".session").click()
         assert q.input_value() == "仅第一场的草稿"
-        expect(page.locator("#scope")).to_have_value("hybrid")
         q.fill("现在胸痛，喘不过气")
         page.locator("#send").click()
         expect(page.locator(".urgent")).to_be_visible()
@@ -97,9 +104,7 @@ def main():
         expect(page.locator("#notes")).to_be_visible()
         page.locator("#closenotes").click()
         page.locator("#navbtn").click()
-        page.locator("#options").click()
-        assert "BGE" in page.locator("#retrieval").text_content()
-        page.keyboard.press("Escape")
+        expect(page.locator("#find")).to_be_visible()
         page.keyboard.press("Escape")
         expect(page.locator("#q")).to_be_visible()
         # Controlled backend failures for UI recovery and cancellation paths.
@@ -139,18 +144,27 @@ def main():
         # A patient can finish now without typing a made-up symptom.
         meta = page.request.get(args.url + "/api/library").json()
         if meta.get("interview_version") == 2:
-            page.locator("#webmode").click()
+            # Make the first follow-up deterministic. The next request uses live synthesis.
+            def first_local(route):
+                body = route.request.post_data_json
+                assert all(body[k] for k in ("online", "extended", "personalize"))
+                res = route.fetch(
+                    post_data={**body, "online": False, "personalize": False}
+                )
+                route.fulfill(response=res)
+
+            page.route("**/api/runs", first_local, times=1)
             q.fill("晚上睡不好。")
             page.locator("#send").click()
             expect(page.locator("#finish")).to_be_visible(timeout=30000)
             page.locator("#finish").click()
             expect(page.locator(".turn h2").last).to_have_text(
-                "初步判断与下一步", timeout=30000
+                "初步判断与下一步", timeout=150000
             )
             expect(page.locator(".turn").last.locator(".follow")).to_have_count(0)
         assert not errors, errors
         print(
-            "PASS: real hybrid and offline consultations, urgent follow-up, session isolation, search, settings, local import/export, old route removal, desktop/mobile, simulated cancel/error recovery."
+            "PASS: integrated consultations, urgent follow-up, session isolation, search, source disclosure, local import/export, old route removal, desktop/mobile, simulated cancel/error recovery."
         )
         browser.close()
 

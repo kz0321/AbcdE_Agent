@@ -20,16 +20,6 @@
         <svg aria-hidden="true" class="ic"><use href="/icons.svg#plus" /></svg>
         新问诊
       </button>
-      <div class="railconfig">
-        <h2>问诊配置</h2>
-        <label for="scope">检索范围</label
-        ><select id="scope">
-          <option value="hybrid">本地 + 联网资料</option>
-          <option value="local">仅用本地资料</option></select
-        ><button id="answer-mode" aria-haspopup="dialog">
-          <span>回答方式</span><b id="mode-label">基础问诊</b><i>›</i>
-        </button>
-      </div>
       <label class="filter"
         ><svg aria-hidden="true" class="ic">
           <use href="/icons.svg#search" /></svg
@@ -45,11 +35,6 @@
       </div>
       <div id="sessions"></div>
       <div class="railbottom">
-        <button class="tool" id="options">
-          <svg aria-hidden="true" class="ic">
-            <use href="/icons.svg#settings" /></svg
-          >资料与隐私
-        </button>
         <div class="account">
           <span class="avatar"
             ><svg aria-hidden="true" class="ic">
@@ -101,7 +86,7 @@
                       </svg>
                       中医问诊</span
                     >
-                    <h1>今天，哪里不舒服？</h1>
+                    <h1>今日问诊</h1>
                     <p>从最困扰你的一个症状说起。</p>
                   </div>
                   <img src="/ginkgo.svg" alt="" class="plant" />
@@ -169,24 +154,7 @@
                     id="file"
                     accept=".txt,text/plain"
                     hidden
-                  /><button
-                    id="webmode"
-                    class="mode"
-                    type="button"
-                    aria-pressed="true"
-                  >
-                    <svg aria-hidden="true" class="ic">
-                      <use href="/icons.svg#net" /></svg
-                    ><span>联网资料</span></button
-                  ><button
-                    type="button"
-                    id="ai-mode"
-                    class="mode"
-                    aria-label="设置模型问诊"
-                    aria-haspopup="dialog"
-                  >
-                    模型问诊</button
-                  ><small id="counter">0 / 1,200</small
+                  /><small id="counter">0 / 1,200</small
                   ><button type="button" id="finish" hidden>
                     现在给我初步判断</button
                   ><button id="stop" type="button" hidden>停止</button
@@ -202,7 +170,7 @@
                 <svg aria-hidden="true" class="ic">
                   <use href="/icons.svg#pulse" />
                 </svg>
-                突然胸痛、严重气促或单侧无力，请立即联系当地急救。在线咨询不能替代面诊。
+                <span id="privacy">发送后，DeepSeek 会读取本次对话及相关资料。联网查询仅使用标准症状词。</span>
               </footer>
             </div>
           </div>
@@ -261,36 +229,6 @@
         </aside>
       </div>
     </div>
-    <dialog id="prefs">
-      <div class="dialoghead">
-        <h2>资料与隐私</h2>
-        <button id="close" class="icon" aria-label="关闭设置">
-          <svg aria-hidden="true" class="ic">
-            <use href="/icons.svg#cross" />
-          </svg>
-        </button>
-      </div>
-      <div class="setting">
-        <b>本地检索</b><small id="retrieval">正在读取索引…</small>
-      </div>
-      <div class="setting">
-        <label
-          ><input type="checkbox" id="online" checked /> 联网查健康资料</label
-        ><small>仅向 MedlinePlus 发送标准症状词。</small>
-      </div>
-      <div class="setting">
-        <label
-          ><input type="checkbox" id="personal" disabled /> 使用 DeepSeek
-          辅助分析</label
-        ><small id="privacy"
-          >启用后会向 DeepSeek 发送当前会话的双方问答和本轮引用资料。</small
-        >
-      </div>
-      <div class="setting" id="extLabel" hidden>
-        <label><input type="checkbox" id="extended" /> 加入扩展文献</label
-        ><small>检索 TCMOC 与 ModelScope 本地索引。</small>
-      </div>
-    </dialog>
     <script src="/consult.js" defer></script>
   </body>
 </html>
