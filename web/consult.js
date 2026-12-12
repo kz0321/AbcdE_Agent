@@ -762,7 +762,6 @@ function deleteSession(s) {
     sidebar();
     $("find").focus();
   }
-  say("已删除会话。");
 }
 $("delete-session").onclick = () => {
   const s = menuTarget;
