@@ -44,7 +44,7 @@
         </div>
       </div>
     </aside>
-    <div class="app">
+    <div class="app closed">
       <header>
         <div>
           <button class="icon mobile" id="navbtn" aria-label="打开会话列表">
@@ -65,7 +65,7 @@
             class="icon"
             aria-label="显示或隐藏问诊手记"
             aria-controls="notes"
-            aria-expanded="true"
+            aria-expanded="false"
           >
             <svg aria-hidden="true" class="ic">
               <use href="/icons.svg#panel" />
@@ -81,7 +81,7 @@
                 <div class="hero">
                   <div class="hero-stage">
                     <img
-                      src="/consultation-herbs.webp"
+                      src="/consultation-bencao.webp"
                       alt=""
                       width="2172"
                       height="724"
@@ -163,19 +163,22 @@
                 <ul class="starters">
                   <li>
                     <button type="button" data-example>
-                      <span>晚上翻来覆去睡不着，白天也总觉得困</span>
+                      <svg aria-hidden="true" class="ic starter-icon"><use href="/icons.svg#moon" /></svg>
+                      <span class="starter-text">晚上翻来覆去睡不着，白天也总觉得困</span>
                       <span class="starter-arrow" aria-hidden="true">↗</span>
                     </button>
                   </li>
                   <li>
                     <button type="button" data-example>
-                      <span>最近一吃完晚饭就反酸，躺下后更明显</span>
+                      <svg aria-hidden="true" class="ic starter-icon"><use href="/icons.svg#cup" /></svg>
+                      <span class="starter-text">最近一吃完晚饭就反酸，躺下后更明显</span>
                       <span class="starter-arrow" aria-hidden="true">↗</span>
                     </button>
                   </li>
                   <li>
                     <button type="button" data-example>
-                      <span>这几天排便很费劲，大便又干又硬</span>
+                      <svg aria-hidden="true" class="ic starter-icon"><use href="/icons.svg#wave" /></svg>
+                      <span class="starter-text">这几天排便很费劲，大便又干又硬</span>
                       <span class="starter-arrow" aria-hidden="true">↗</span>
                     </button>
                   </li>
@@ -190,7 +193,7 @@
             </div>
           </div>
         </section>
-        <aside id="notes" aria-label="问诊手记">
+        <aside id="notes" aria-label="问诊手记" hidden>
           <div class="notehead">
             <h2>
               <svg aria-hidden="true" class="ic">

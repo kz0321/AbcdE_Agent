@@ -478,9 +478,14 @@ header > div,
   text-align: start;
   font-size: 14px;
 }
+.starter-icon,
 .starter-arrow {
   flex: none;
   color: var(--leaf);
+}
+.starter-icon {
+  width: 15px;
+  height: 15px;
 }
 .starters button:hover:not(:disabled) {
   border-color: var(--leaf);
@@ -1066,6 +1071,13 @@ footer .ic {
   }
   .actions {
     gap: 3px;
+  }
+}
+@media (max-width: 350px) {
+  .starters button {
+    gap: 6px;
+    padding-inline: 9px;
+    font-size: 12px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

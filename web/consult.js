@@ -58,7 +58,7 @@ let sessions = stored.sessions,
 const flow = $("flow"),
   mobile = matchMedia("(max-width:720px)"),
   narrow = matchMedia("(max-width:980px)");
-let noteOpen = !narrow.matches;
+let noteOpen = false;
 const name = (s) => s.turns[0]?.text || "新问诊",
   say = (text) => {
     $("state").textContent = text;
@@ -205,10 +205,7 @@ $("scrim").onclick = closeDrawer;
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && drawer) closeDrawer();
 });
-narrow.onchange = () => {
-  noteOpen = !narrow.matches;
-  closeDrawer();
-};
+narrow.onchange = closeDrawer;
 mobile.onchange = closeDrawer;
 $("find").oninput = list;
 function count() {
@@ -626,7 +623,7 @@ $("q").onkeydown = (e) => {
 document
   .querySelectorAll("[data-example]")
   .forEach((button) => {
-    const example = button.firstElementChild.textContent;
+    const example = button.querySelector(".starter-text").textContent;
     button.onclick = () => insert(example);
   });
 $("stop").onclick = async () => {

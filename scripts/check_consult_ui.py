@@ -54,7 +54,7 @@ def main():
         expect(page.locator(".hero-photo")).to_be_visible()
         page.locator(".hero-photo").evaluate("(image) => image.decode()")
         expect(page.locator(".hero-photo")).to_have_attribute(
-            "src", "/consultation-herbs.webp"
+            "src", "/consultation-bencao.webp"
         )
 
         def welcome_layout():
@@ -70,6 +70,7 @@ def main():
             for button in buttons.all():
                 bounds = button.bounding_box()
                 assert bounds["y"] >= previous_bottom
+                expect(button.locator(".starter-icon")).to_be_visible()
                 expect(button.locator(".starter-arrow")).to_have_text("↗")
                 previous_bottom = bounds["y"] + bounds["height"]
 
@@ -90,10 +91,12 @@ def main():
             == "none"
         )
         page.emulate_media(reduced_motion="no-preference")
+        expect(page.locator("#notes")).to_be_hidden()
+        expect(page.locator("#notesbtn")).to_have_attribute("aria-expanded", "false")
         snap("consult")
-        example = page.get_by_role(
-            "button", name="晚上翻来覆去睡不着，白天也总觉得困"
-        )
+        page.locator("#notesbtn").click()
+        expect(page.locator("#notes")).to_be_visible()
+        example = page.get_by_role("button", name="晚上翻来覆去睡不着，白天也总觉得困")
         example.click()
         expect(q).to_have_value("晚上翻来覆去睡不着，白天也总觉得困")
         page.locator("#duration").fill("两周")
