@@ -1,6 +1,5 @@
 :root {
   --mint: #e2eee7;
-  --sage: #bfd7c9;
   --forest: #235044;
   --ink: #192d25;
   --muted: #42584d;
@@ -168,21 +167,7 @@ a {
   display: grid;
   justify-items: center;
   align-items: end;
-  position: relative;
-  isolation: isolate;
   overflow: hidden;
-  border-radius: 51% 51% 0 0 / 46% 46% 0 0;
-  background: var(--sage);
-}
-
-.portrait::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: 13px 13px 0;
-  border: 1px solid #e2efe4;
-  border-bottom: 0;
-  border-radius: inherit;
 }
 
 .portrait img {
