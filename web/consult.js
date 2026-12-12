@@ -218,7 +218,9 @@ function list() {
     more.setAttribute("aria-controls", "session-actions");
     more.setAttribute("aria-expanded", "false");
     more.title = "会话操作";
-    more.append(icon("more"));
+    const dots = el("span", "", "session-ellipsis");
+    dots.setAttribute("aria-hidden", "true");
+    more.append(dots);
     row.append(b, more);
     $("sessions").append(row);
   }

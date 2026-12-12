@@ -262,13 +262,19 @@ footer,
   background: transparent;
 }
 .session-more {
-  min-width: 28px;
+  justify-self: center;
+  width: 28px;
+  min-width: 0;
   min-height: 34px;
-  color: var(--muted);
+  padding: 0;
+  color: var(--ink);
 }
-.session-more .ic {
-  width: 16px;
-  height: 16px;
+.session-ellipsis {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: -5px 0 currentColor, 5px 0 currentColor;
 }
 .session-more[aria-expanded="true"] {
   background: var(--tint);
