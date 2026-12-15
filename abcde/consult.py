@@ -328,6 +328,95 @@ FORMULAS = (
     ),
 )
 
+# Drug names come from fixed passages, with display excerpts that omit instructions for use.
+LOW_BACK = (
+    r"(?:腰(?:部|背|肌|椎|那块)?|下背部?)"
+    r"(?:这几天|这两天|最近|一直|偶尔|有些|有点|有时|发|隐隐|老是|会){0,4}(?:酸|疼|痛)"
+)
+HERB_REFERENCES = (
+    (
+        None,
+        (LOW_BACK,),
+        "杜仲",
+        "2666804-27",
+        "腰膝痛，補中，益精氣，堅筋骨",
+        "古籍记载与腰膝酸痛相关",
+    ),
+    (
+        None,
+        (
+            LOW_BACK,
+            r"(?:腰|下背|起床|早上|起身|弯腰|翻身)[^，。；]{0,8}(?:僵硬|僵直|发紧|紧绷)",
+        ),
+        "狗脊",
+        "2688469-163",
+        "腰背強，關機緩急",
+        "古籍还提到腰背发僵这一类表现",
+    ),
+    (
+        "insomnia",
+        (),
+        "酸枣仁",
+        "2598887-31",
+        "虛勞虛煩不得眠，酸棗仁湯主之。",
+        "古籍记载的适用线索是虚烦难眠，还要分辨是否伴有心烦",
+    ),
+    (
+        "constipation",
+        (r"干硬|干结|大便干|又干又硬",),
+        "火麻仁（麻子仁）",
+        "2607901-92",
+        "大便則鞕，其脾為約，麻子仁丸主之。",
+        "古籍以麻子仁丸说明部分大便干硬的润肠思路",
+    ),
+    (
+        None,
+        (r"胃胀|腹胀|肚子胀|胃里.{0,4}堵", r"嗳气|打嗝|排气.*缓解"),
+        "陈皮",
+        "1491486-68",
+        "橘皮寬膈降氣，消痰飲",
+        "可用来了解胀满伴嗳气时的理气思路",
+    ),
+    (
+        "drymouth",
+        (r"口干|嘴巴.{0,4}干|舌头.{0,3}干",),
+        "麦冬（麦门冬）",
+        "2610123-40",
+        "口乾，燥渴",
+        "古籍把它和口干、燥渴一并记载",
+    ),
+    (
+        "cough",
+        (r"咳痰|咳嗽.{0,5}有痰|咳.{0,4}白痰",),
+        "桔梗",
+        "2688469-81",
+        "消積聚痰涎",
+        "可用来了解古籍中咳嗽有痰时的用药思路",
+    ),
+    (
+        "rhinitis",
+        (r"流鼻涕|鼻涕多|清鼻涕",),
+        "辛夷",
+        "2692639-66",
+        "通鼻塞涕出",
+        "古籍记载与鼻塞、流涕相关",
+    ),
+    (
+        "nauseaandvomiting",
+        (r"恶心|想吐|作呕|干呕",),
+        "生姜",
+        "2636043-113",
+        "止嘔吐，去痰下氣",
+        "古籍以它解释部分恶心、呕吐的和胃思路",
+    ),
+)
+
+MEDICATION_CAUTION = (
+    r"黑便|便血|咳血|怀孕|妊娠|孕期|哺乳|儿童|宝宝|婴儿|孩子|小朋友|未成年|"
+    r"抗凝药|华法林|肝肾功能不全|肾衰|药物过敏|中药过敏|高烧|发高烧|"
+    r"摔伤|车祸|会阴麻木|腿麻|腿无力|下肢无力|大小便失禁|大小便失控"
+)
+
 
 def latest_clue(pattern, patient):
     # A later explicit correction overrides an earlier report of the same clue.
@@ -346,20 +435,50 @@ def latest_clue(pattern, patient):
     return not re.match(r"(?:的说法|这个说法|这个描述)?(?:不准确|说错了|不对)", after)
 
 
+def verified_reference(lib, pid, quote, label):
+    for row in lib.read(pid):
+        if row["id"] == pid and quote in row["text"]:
+            return {"claim": label, "quote": quote, "evidence": row}
+    return None
+
+
 def formula_reference(lib, topics, patient):
     for topic, clue, companion, pid, quote, explanation in FORMULAS:
         if topic not in topics or not all(
             latest_clue(x, patient) for x in (clue, companion)
         ):
             continue
-        for row in lib.read(pid):
-            if row["id"] == pid and quote in row["text"]:
-                return {
-                    "claim": "经典方义",
-                    "quote": quote,
-                    "evidence": row,
-                }, explanation
+        claim = verified_reference(lib, pid, quote, "经典方义")
+        if claim:
+            return claim, explanation
     return None
+
+
+def herb_references(lib, topics, patient, claims):
+    notes = []
+    for topic, cues, name, pid, quote, explanation in HERB_REFERENCES:
+        if (topic and topic not in topics) or not all(
+            latest_clue(cue, patient) for cue in cues
+        ):
+            continue
+        claim = verified_reference(lib, pid, quote, f"药材出处 · {name}")
+        if not claim:
+            continue
+        citation = next(
+            (
+                i
+                for i, item in enumerate(claims, 1)
+                if item["evidence"].get("id") == pid and item["quote"] == quote
+            ),
+            None,
+        )
+        if citation is None:
+            claims.append(claim)
+            citation = len(claims)
+        notes.append(f"{name}（{explanation}） [L{citation}]")
+        if len(notes) == 2:
+            break
+    return notes
 
 
 def excerpt(rows, terms, *, semantic=False):
@@ -698,23 +817,31 @@ def consult(
     if result["phase"] != "assessment":
         return result
 
-    ref = None
-    if (
+    can_show_references = (
         result["urgency"] in ("uncertain", "undetermined")
         and not swallowing
-        and not affirmed(r"黑便|便血|怀孕|妊娠|哺乳|儿童|宝宝|婴儿|孩子|小朋友", q)
-    ):
-        ref = formula_reference(lib, {t[2] for t in matched}, q)
+        and not affirmed(MEDICATION_CAUTION, q)
+    )
+    topics = {t[2] for t in matched}
+    ref = formula_reference(lib, topics, q) if can_show_references else None
     if ref:
         claim, explanation = ref
         claims.append(claim)
         advice = f"{explanation} [L{len(claims)}]"
-    elif swallowing or result["urgency"] == "prompt":
+    elif not can_show_references:
         advice = "这时候先把不舒服的原因弄清楚。手头有药的话，先别自己加，去看诊时把平时吃的药一并带上。"
     else:
-        advice = (
-            guidance
-            or "选方还得看几处细节。要是想用中药，可以把今天说的这些和平时吃的药记下来，面诊时一并说给中医师听。"
+        advice = guidance
+
+    herbs = herb_references(lib, topics, q, claims) if can_show_references else []
+    if herbs:
+        reference = (
+            "古籍药材参考包括"
+            + "，另有".join(herbs)
+            + "。是否适合这次情况，还要结合面诊和现用药物判断。"
         )
+        advice = " ".join(filter(None, (advice, reference)))
+    if not advice:
+        advice = "选方还得看几处细节。要是想用中药，可以把今天说的这些和平时吃的药记下来，面诊时一并说给中医师听。"
     result["summary"] += f"\n\n方药建议：{advice}"
     return result

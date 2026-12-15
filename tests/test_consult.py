@@ -307,6 +307,35 @@ class ConsultationTests(unittest.TestCase):
             self.ask("失眠心烦疲倦", online=False, history=self.completed)["summary"],
         )
 
+    def test_assessment_names_only_matching_herbs_with_verified_citations(self):
+        rows = {
+            "2666804-27": "腰膝痛，補中，益精氣，堅筋骨，強志。",
+            "2688469-163": "【主治】腰背強，關機緩急，周痺寒濕膝痛。",
+        }
+        self.lib.read.side_effect = lambda pid: (
+            [{"id": pid, "text": rows[pid], "book": "本草綱目", "source": "local"}]
+            if pid in rows
+            else []
+        )
+        text = "这几天腰酸、早上僵硬，歇后能缓"
+        result = self.ask(text, online=False, history=self.completed)
+        self.assertIn("杜仲", result["summary"])
+        self.assertIn("狗脊", result["summary"])
+        for i, claim in enumerate(result["claims"], 1):
+            self.assertIn(f"[L{i}]", result["summary"])
+            self.assertIn(claim["quote"], claim["evidence"]["text"])
+
+        self.assertNotIn("古籍药材参考", self.ask(text, online=False)["summary"])
+        for report in (text + "，现在还腿麻", "没有腰酸，只是肩膀发僵"):
+            with self.subTest(report=report):
+                result = self.ask(report, online=False, history=self.completed)
+                self.assertNotIn("古籍药材参考", result["summary"])
+
+        rows["2688469-163"] = "版本缺少待核对的原文。"
+        result = self.ask(text, online=False, history=self.completed)
+        self.assertIn("杜仲", result["summary"])
+        self.assertNotIn("狗脊", result["summary"])
+
     def test_semantic_extended_quote_reaches_model_alongside_core(self):
         self.lib.extended_search.return_value = [
             {
