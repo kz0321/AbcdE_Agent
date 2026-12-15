@@ -307,10 +307,10 @@ class ConsultationTests(unittest.TestCase):
             self.ask("失眠心烦疲倦", online=False, history=self.completed)["summary"],
         )
 
-    def test_extended_quote_reaches_model_alongside_core(self):
+    def test_semantic_extended_quote_reaches_model_alongside_core(self):
         self.lib.extended_search.return_value = [
             {
-                "text": "久不得眠。",
+                "text": "整夜没能睡安稳。",
                 "book": "扩展语料",
                 "source": "local",
                 "collection": "TCMOC",
@@ -318,7 +318,7 @@ class ConsultationTests(unittest.TestCase):
         ]
 
         def model(messages, *_):
-            self.assertIn("久不得眠。", messages[-1]["content"])
+            self.assertIn("整夜没能睡安稳。", messages[-1]["content"])
             self.assertIn("有人不得眠", messages[-1]["content"])
             return {
                 "phase": "assessment",
@@ -332,6 +332,9 @@ class ConsultationTests(unittest.TestCase):
 
         r = self.ask(
             "睡不着", extended=True, personalize=True, online=False, model=model
+        )
+        self.assertEqual(
+            self.lib.extended_search.call_args.kwargs["dense_query"], "睡不着"
         )
         self.assertNotIn("model_status", r)
         self.assertEqual(r["phase"], "assessment")

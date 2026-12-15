@@ -1,7 +1,15 @@
+import sqlite3
+import tempfile
 import threading
 import unittest
+from contextlib import closing
+from pathlib import Path
+from unittest.mock import Mock, patch
+
+import numpy as np
 
 from abcde.agent import research
+from abcde.extended import ExtendedIndex, build, index_dir
 from abcde.library import Library
 from scripts.verify_corpus import verify
 
@@ -62,3 +70,47 @@ class ResearchTests(unittest.TestCase):
                 stop,
                 model=lambda *args: self.fail("unexpected model call"),
             )
+
+    def test_extended_retrieval_resumes_and_fuses_bm25_with_bge(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "extended.sqlite"
+            with closing(sqlite3.connect(source)) as db:
+                db.executescript("""
+                    CREATE TABLE passages(collection,title,section,text,source);
+                    CREATE TABLE stats(name,documents,passages);
+                    INSERT INTO stats VALUES ('TCMOC',1,2), ('ModelScope',2,2);
+                    INSERT INTO passages VALUES
+                      ('TCMOC','甲','一','失眠时容易醒。','source-1'),
+                      ('TCMOC','乙','一','整夜未能安睡。','source-2'),
+                      ('ModelScope','丙','一','失眠者睡眠不佳。','source-3'),
+                      ('ModelScope','丁','一','天气晴朗。','source-4');
+                """)
+            encoder = Mock(
+                signature="test",
+                device="cpu",
+                info={"dimensions": 2},
+                **{"embed_query.return_value": np.array([1, 0], dtype="float32")},
+            )
+            encoder.encode.side_effect = [
+                np.array([[0.8, 0.6], [1, 0]], dtype="float32"),
+                InterruptedError(),
+                np.array([[0.9, 0.43], [0, 1]], dtype="float32"),
+            ]
+            directory = index_dir(source, encoder)
+            with patch("abcde.extended.CHUNK_SIZE", 2):
+                with self.assertRaises(InterruptedError):
+                    build(source, encoder)
+                self.assertFalse((directory / "ready.json").exists())
+                build(source, encoder)
+            self.assertEqual(encoder.encode.call_count, 3)
+            index = ExtendedIndex(source, directory, encoder)
+
+            ranked = index.search("失眠", 3, dense_query="总是睡不着")
+            self.assertEqual({row[0] for row in ranked}, {1, 2, 3})
+            self.assertIn(ranked[0][0], (1, 3))
+            self.assertEqual(ranked[-1][0], 2)
+            encoder.embed_query.assert_called_once_with("总是睡不着")
+            self.assertEqual(
+                [row[0] for row in index.search("失眠", 4, "ModelScope")], [3]
+            )
+            del index

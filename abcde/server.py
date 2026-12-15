@@ -92,6 +92,7 @@ def library(request: Request):
         "passages": len(lib.rows),
         "pages": len(lib.sources),
         "external": ext,
+        "extended_retrieval_ready": lib.extended_index is not None,
         "configured": bool(os.getenv("DEEPSEEK_API_KEY") or os.getenv("LLM_API_KEY")),
     }
 
@@ -113,8 +114,8 @@ def start(body: Ask, request: Request):
     if not body.question.strip():
         raise HTTPException(422, "请输入问题")
     lib = request.app.state.library
-    if body.mode != "consult" and body.extended and not lib.external.exists():
-        raise HTTPException(409, "扩展索引尚未构建")
+    if body.mode != "consult" and body.extended and lib.extended_index is None:
+        raise HTTPException(409, "扩展馆藏的混合索引尚未构建")
     with lock:
         for k in list(jobs):
             if (

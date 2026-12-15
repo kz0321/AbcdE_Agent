@@ -362,7 +362,7 @@ def formula_reference(lib, topics, patient):
     return None
 
 
-def excerpt(rows, terms):
+def excerpt(rows, terms, *, semantic=False):
     for row in rows:
         raw = row["text"]
         normalized = norm(raw)
@@ -374,6 +374,13 @@ def excerpt(rows, terms):
             quote = raw[max(0, pos - 30) : pos + len(term) + 65].strip()
             if term in norm(quote):
                 return {"claim": "文献摘录", "quote": quote, "evidence": row}
+    if semantic and rows:
+        row = rows[0]
+        return {
+            "claim": "检索候选",
+            "quote": row["text"].strip(),
+            "evidence": row,
+        }
     return None
 
 
@@ -482,15 +489,15 @@ def consult(
         if claim:
             claims.append(claim)
         if extended:
-            hits = lib.extended_search(terms, 6)
-            claim = excerpt(hits, terms)
+            hits = lib.extended_search(terms, 6, dense_query=q)
+            claim = excerpt(hits[:1], terms, semantic=True)
             if claim:
                 claims.append(claim)
             event(
                 "extended",
-                f"TCMOC / ModelScope 扩展馆藏 / {len(hits)} 个候选段落"
-                if lib.external.exists()
-                else "扩展索引未安装，仅使用核心馆藏",
+                f"TCMOC / ModelScope 扩展馆藏 BM25 + 中文 BGE / {len(hits)} 个候选段落"
+                if lib.extended_index is not None
+                else "扩展馆藏的混合索引尚未就绪，仅使用核心馆藏",
             )
         if online:
             try:

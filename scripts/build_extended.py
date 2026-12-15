@@ -9,6 +9,8 @@ import json
 import os
 import re
 import sqlite3
+import subprocess
+import sys
 from pathlib import Path
 from urllib.parse import quote
 
@@ -150,4 +152,11 @@ if __name__ == "__main__":
     ap.add_argument(
         "--home", type=Path, default=Path(os.getenv("ABCDE_HOME", ROOT / ".abcd"))
     )
-    build(ap.parse_args())
+    args = ap.parse_args()
+    build(args)
+    subprocess.run(
+        [sys.executable, "-m", "abcde.extended"],
+        cwd=ROOT,
+        env={**os.environ, "ABCDE_HOME": str(args.home.resolve())},
+        check=True,
+    )

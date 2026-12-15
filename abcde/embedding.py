@@ -74,10 +74,10 @@ class ChineseBGE:
             .eval()
         )
         self.lock = threading.Lock()
-        signature = hashlib.sha256(
+        self.signature = hashlib.sha256(
             json.dumps(hashes, sort_keys=True).encode()
         ).hexdigest()[:16]
-        path = cache_dir / f"bge-cls512-v1-{corpus_hash}-{signature}.npy"
+        path = cache_dir / f"bge-cls512-v1-{corpus_hash}-{self.signature}.npy"
         dim = self.model.config.hidden_size
         if not path.exists():
             vectors = self.encode(docs)
@@ -98,12 +98,19 @@ class ChineseBGE:
         }
 
     @torch.inference_mode()
-    def encode(self, texts):
+    def encode(self, texts, *, batch_size=24, mixed_precision=False):
         order = sorted(range(len(texts)), key=lambda i: len(texts[i]))
         out = np.empty((len(texts), self.model.config.hidden_size), dtype="float32")
-        with self.lock:
-            for off in range(0, len(order), 24):
-                batch = order[off : off + 24]
+        with (
+            self.lock,
+            torch.autocast(
+                device_type=self.device,
+                enabled=mixed_precision and self.device == "cuda",
+                dtype=torch.float16,
+            ),
+        ):
+            for off in range(0, len(order), batch_size):
+                batch = order[off : off + batch_size]
                 inp = self.tokenizer(
                     [texts[i] for i in batch],
                     padding=True,
@@ -111,11 +118,14 @@ class ChineseBGE:
                     max_length=512,
                     return_tensors="pt",
                 ).to(self.device)
-                vec = self.model(**inp).last_hidden_state[:, 0]
+                vec = self.model(**inp).last_hidden_state[:, 0].float()
                 out[batch] = torch.nn.functional.normalize(vec, dim=1).cpu().numpy()
-                if len(texts) > 1000 and off % 1920 == 0:
+                if len(texts) > 4096 and off % 1920 == 0:
                     print(f"BGE index: {off}/{len(texts)}", flush=True)
         return out
 
     def scores(self, query):
-        return self.vectors @ self.encode([PREFIX + query])[0]
+        return self.vectors @ self.embed_query(query)
+
+    def embed_query(self, query):
+        return self.encode([PREFIX + query])[0]

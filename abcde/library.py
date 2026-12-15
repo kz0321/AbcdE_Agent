@@ -1,7 +1,6 @@
 import gzip
 import hashlib
 import json
-import math
 import os
 import re
 import sqlite3
@@ -38,6 +37,7 @@ STOP = {
     "文献",
     "引用",
 }
+RANK_DEPTH = 160
 
 
 def norm(text):
@@ -60,6 +60,20 @@ def fts_query(words):
     )
 
 
+def reciprocal_rank(lexical, dense, limit):
+    scores = {}
+    for ranking in (lexical, dense):
+        for rank, idx in enumerate(ranking, 1):
+            scores[idx] = scores.get(idx, 0) + 1 / (60 + rank)
+    return sorted(scores, key=lambda idx: (-scores[idx], idx))[:limit]
+
+
+def dense_rank(scores):
+    return [
+        int(i) for i in np.argsort(-scores, kind="stable")[:RANK_DEPTH] if scores[i] > 0
+    ]
+
+
 class Library:
     def __init__(self, *, benchmark_lsa=False):
         CACHE.mkdir(parents=True, exist_ok=True)
@@ -79,6 +93,7 @@ class Library:
             if line
         ]
         self.external = CACHE / "extended.sqlite"
+        self._extended_index = None
         self.lock = threading.Lock()
         self.db = sqlite3.connect(":memory:", check_same_thread=False)
         self.db.execute("CREATE VIRTUAL TABLE idx USING fts5(content,book UNINDEXED)")
@@ -157,29 +172,21 @@ class Library:
             book = next((b for b in self.books if norm(b) == norm(book)), book)
         with self.lock:
             candidates = self.db.execute(
-                "SELECT rowid FROM idx WHERE idx MATCH ? AND (? IS NULL OR book=?) ORDER BY rank LIMIT 160",
-                (phrase, book, book),
+                "SELECT rowid FROM idx WHERE idx MATCH ? AND (? IS NULL OR book=?) ORDER BY rank LIMIT ?",
+                (phrase, book, book, RANK_DEPTH),
             ).fetchall()
         if self.encoder is not None:
             dense = self.encoder.scores(norm(dense_query or query).strip())
         else:
             q = self.vectorizer.transform([query]) @ self.components.T
             dense = self.vectors @ normalize(q).ravel() if np.any(q) else None
-        scores = np.zeros(len(self.rows))
-        for rank, (n,) in enumerate(candidates):
-            scores[n - 1] = 1 / (61 + rank)
+        semantic = []
         if dense is not None:
             if book:
                 dense[[r["book"] != book for r in self.rows]] = -1
-            for rank, i in enumerate(np.argsort(-dense, kind="stable")[:160]):
-                if dense[i] > 0:
-                    scores[i] += 1 / (61 + rank)
-        indices = np.argsort(-scores, kind="stable")
-        return [
-            self.describe(int(i))
-            for i in indices
-            if scores[i] > 0 and (not book or self.rows[i]["book"] == book)
-        ][:limit]
+            semantic = dense_rank(dense)
+        indices = reciprocal_rank((n - 1 for (n,) in candidates), semantic, limit)
+        return [self.describe(i) for i in indices]
 
     def read(self, pid):
         if pid.startswith("x-"):
@@ -214,56 +221,33 @@ class Library:
             source=source,
         )
 
-    def extended_search(self, query, limit=5, collection=None):
-        if not self.external.exists():
+    @property
+    def extended_index(self):
+        from .extended import ExtendedIndex, index_dir
+
+        if self.encoder is None:
+            return None
+        try:
+            directory = index_dir(self.external, self.encoder)
+        except FileNotFoundError:
+            return None
+        if not (directory / "ready.json").is_file():
+            return None
+        with self.lock:
+            if (
+                self._extended_index is None
+                or self._extended_index.directory != directory
+            ):
+                self._extended_index = ExtendedIndex(
+                    self.external, directory, self.encoder
+                )
+            return self._extended_index
+
+    def extended_search(self, query, limit=5, collection=None, dense_query=None):
+        index = self.extended_index
+        if index is None:
             return []
-        query = norm(query)
-        words = list(dict.fromkeys(w for w in tokens(query)[:24] if w not in STOP))
-        if not words:
-            return []
-        with sqlite3.connect(self.external) as db:
-            # The compact posting index stores membership rather than positions.
-            # Rank the candidate passages explicitly, using actual document frequencies.
-            db.execute("CREATE VIRTUAL TABLE temp.freq USING fts5vocab(main,ix,row)")
-            placeholders = ",".join("?" for _ in words)
-            vocab = db.execute(
-                f"SELECT term,doc FROM freq WHERE term IN ({placeholders}) ORDER BY doc",
-                words,
-            ).fetchall()
-            if not vocab:
-                return []
-            size = db.execute("SELECT sum(passages) FROM stats").fetchone()[0]
-            weights = {term: math.log1p(size / df) for term, df in vocab}
-            ranked = {}
-            queries = [(list(weights)[:4], " AND ")] + [
-                ([w], " AND ") for w in list(weights)[:4]
-            ]
-            sources = (
-                [collection]
-                if collection in ("ModelScope", "TCMOC")
-                else ["ModelScope", "TCMOC"]
-            )
-            for source in sources:
-                for parts, joiner in queries:
-                    match = joiner.join('"' + p + '"' for p in parts)
-                    rows = db.execute(
-                        "SELECT p.rowid,p.collection,p.title,p.section,p.text,p.source FROM ix JOIN passages p ON p.rowid=ix.rowid WHERE ix MATCH ? AND p.collection=? LIMIT 36",
-                        (match, source),
-                    )
-                    for row in rows:
-                        if row[0] in ranked:
-                            continue
-                        title = norm(row[2])
-                        body = norm(row[4])
-                        weight = sum(
-                            v * ((term in body) + 1.8 * (term in title))
-                            for term, v in weights.items()
-                        )
-                        weight += sum(weights.values()) * (
-                            (query in body) + 1.5 * (query in title)
-                        )
-                        ranked[row[0]] = (weight, row)
         return [
             self.external_row(row)
-            for _, row in sorted(ranked.values(), key=lambda x: -x[0])[:limit]
+            for row in index.search(query, limit, collection, dense_query)
         ]

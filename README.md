@@ -60,11 +60,11 @@ The verified extended build indexes **112,975 TCMOC passages** and **402,704 Mod
 python scripts/fetch_extended.py
 ```
 
-After a successful build, the next consultation searches the extended collection automatically. The source files, credentials and large derived index stay on your machine. See [data, provenance and licenses](data/README.md).
+The build creates BM25 and BGE indexes for both full collections. If you already have `extended.sqlite`, run `python -m abcde.extended` with the same `ABCDE_HOME` to add the hybrid indexes without downloading the corpus again. The command also resumes interrupted BGE encoding. The workbench uses the extended collections once both indexes are ready.
 
 ## ⚙️ How it works
 
-1. **Search.** The core index combines SQLite FTS5 BM25 over normalized Chinese bigrams with local **BAAI/bge-small-zh-v1.5** embeddings (normalized CLS vectors). Reciprocal rank fusion merges the two candidate lists. Simplified and traditional queries share a retrieval representation; citations retain original characters. The larger external archive uses its own lexical index.
+1. **Search.** The core and extended indexes combine SQLite FTS5 BM25 over normalized Chinese bigrams with local **BAAI/bge-small-zh-v1.5** embeddings (normalized CLS vectors). Reciprocal rank fusion merges lexical and dense rankings within the selected search scope. Citations retain their original text and source links.
 2. **Inspect.** The bounded DeepSeek tool loop can look up a bilingual alias, search again with a narrower query, or open a source passage and its neighbors in the same wiki page. Explicitly named core works constrain the final sources. Each step is visible in the workbench.
 3. **Verify.** Each returned claim must carry an observed source ID and an exact, contiguous quote from that passage. Invalid references trigger a repair or an abstention. This checks provenance and exact quotation; interpreting historical texts and assessing clinical assertions require independent expertise.
 
